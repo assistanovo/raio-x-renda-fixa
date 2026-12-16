@@ -130,6 +130,7 @@ select{width:100%;min-height:46px;padding:0 12px;border-radius:12px;border:1px s
 select:focus{border-color:var(--green);outline:none}
 .chk{display:flex;align-items:center;gap:10px;margin-top:16px;color:var(--ink);font-size:15px;min-height:44px;cursor:pointer}
 .chk input{width:22px;height:22px;accent-color:var(--green)}
+.alerta{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:#3a2e0e;color:#ffd77a;font-size:13px;font-weight:600;line-height:1.4}
 .upd{font-size:13px;color:var(--mute);margin-top:12px}
 .row .nm small.liq{display:block}
 .rng{font-size:13px;color:var(--mute)}
@@ -177,12 +178,10 @@ select:focus{border-color:var(--green);outline:none}
         <option value="DATA_VENCIMENTO">Só no vencimento</option>
       </select></div>
     </div>
-    <label class="chk"><input type="checkbox" id="promo"> Incluir taxas a partir de 130% do CDI</label>
-    <p class="hint" style="margin-top:4px">Ficam de fora por padrão porque o Open Finance não informa limite de valor nem público, e taxas assim costumam ser promoções para valores pequenos ou novos clientes.</p>
     <div class="winner" id="win" aria-live="polite">Carregando taxas…</div>
     <p class="upd" id="upd"></p>
   </form>
-  <a class="cue" href="#ranking">Role para ver o ranking dos bancos<svg viewBox="0 0 24 24" fill="none" stroke="#85bb65" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+  <a class="cue" href="#ranking">Próximo<svg viewBox="0 0 24 24" fill="none" stroke="#85bb65" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
   <div class="loader" id="ld">Carregando cena 3D…</div>
 </section>
 
@@ -275,11 +274,12 @@ const fmtTaxa=(v,idx)=>idx==='CDI'?(v*100).toLocaleString('pt-BR',{maximumFracti
 let DATA=null,IND={},BANKS=[],R=[],scene3d=null;
 let saved={};try{saved=JSON.parse(localStorage.getItem('rx-of1')||'{}')}catch(e){}
 for(const k of ['meses','prod','liq','eqL'])if(saved[k]!=null)$(k).value=saved[k];
-if(saved.promo)$('promo').checked=true;
 if(saved.valor2!=null)$('valor').value=milhar(saved.valor2);
 $('mesesR').value=Math.min(120,+$('meses').value||24);
 
 function grossRate(idx,t){const cdi=IND.cdi?.valor/100,ipca=IND.ipca12m?.valor/100;return idx==='CDI'?t*cdi:idx==='IPCA'?(1+t)*(1+ipca)-1:t}
+const ALERTA='Acima de 130% do CDI: pode ser uma promoção momentânea ou só para novos clientes, com limite de valor. Confirme as condições com a instituição.';
+const alta=r=>!r.poup&&grossRate(r.idx,r.taxa)>=1.3*IND.cdi.valor/100-1e-9;
 function sim(r,P,m){
   const y=m/12;let gross,a;
   if(r.poup){const meta=IND.metaSelic.valor/100,tr=IND.tr.valor/100;const mo=(meta>.085?.005:Math.pow(1+meta*.7,1/12)-1)+tr;gross=P*Math.pow(1+mo,m);a=Math.pow(1+mo,12)-1}
@@ -296,10 +296,8 @@ function pick(m){
   const out=[];
   for(const inst of BANKS){
     let best=null;
-    const teto=1.3*IND.cdi.valor/100,promo=$('promo').checked;
     for(const p of inst.produtos){
       if(!tipos.includes(p.tipo)||p.indexador!==idx||p.vencimento!==b)continue;
-      if(!promo&&grossRate(idx,p.tipica)>=teto-1e-9)continue;
       if(liq&&p.resgate!==liq)continue;
       if(!best||p.tipica>best.tipica)best=p;
     }
@@ -319,24 +317,26 @@ function calc(){
   const prodNome=$('prod').selectedOptions[0].textContent;
   $('resTitle').textContent=best?`${best.nome} deixa ${brl(best.net)} no bolso`:`Nenhum banco publicou ${prodNome} para esse prazo`;
   $('resSub').textContent=`${prodNome}, ${brl(P)} por ${m} meses (faixa de vencimento ${BANDA[b]}). ${res.length} ${res.length===1?'banco':'bancos'} com taxa publicada.${tipo==='CDB'?' IR de '+pct(aliq(m),1)+' sobre o lucro.':' Isento de IR para pessoa física.'}`;
-  $('win').innerHTML=best?`<span>Quem deixa mais no bolso</span><strong>${esc(best.nome)}: ${brl(best.net)}</strong><span>taxa típica ${esc(fmtTaxa(best.taxa,idx))}, ${pct(best.na)} ao ano líquido</span>`:`<span>Nenhum banco publicou taxa de ${esc(prodNome)} para ${esc(BANDA[b])}${$('liq').value?' com essa liquidez':''}. Tente outro prazo ou investimento.</span>`;
+  $('win').innerHTML=best?`<span>Quem deixa mais no bolso</span><strong>${esc(best.nome)}: ${brl(best.net)}</strong><span>taxa típica ${esc(fmtTaxa(best.taxa,idx))}, ${pct(best.na)} ao ano líquido</span>${alta(best)?`<p class="alerta">${ALERTA}</p>`:''}`:`<span>Nenhum banco publicou taxa de ${esc(prodNome)} para ${esc(BANDA[b])}${$('liq').value?' com essa liquidez':''}. Tente outro prazo ou investimento.</span>`;
   const all=poup?[...res,poup]:res,max=Math.max(...all.map(r=>r.gross),P);
   $('rows').innerHTML=all.length?all.sort((a,b)=>b.net-a.net).map(r=>`<div class="row ${r===best?'win':''}">
-   <div class="nm">${esc(r.nome)}<small>${r.poup?'referência, '+pct(r.na)+' a.a.':esc(fmtTaxa(r.taxa,idx))+' típica'}</small>${r.poup?'':`<small class="rng">publicado: ${esc(fmtTaxa(r.min,idx))} a ${esc(fmtTaxa(r.max,idx))}</small><small class="liq rng">${esc([r.emissor?'emissor: '+r.emissor:'',LIQ[r.resgate]||''].filter(Boolean).join(' · '))}</small>`}</div>
+   <div class="nm">${esc(r.nome)}<small>${r.poup?'referência, '+pct(r.na)+' a.a.':esc(fmtTaxa(r.taxa,idx))+' típica'}</small>${r.poup?'':`<small class="rng">publicado: ${esc(fmtTaxa(r.min,idx))} a ${esc(fmtTaxa(r.max,idx))}</small><small class="liq rng">${esc([r.emissor?'emissor: '+r.emissor:'',LIQ[r.resgate]||''].filter(Boolean).join(' · '))}</small>${alta(r)?'<small class="alerta" title="'+esc(ALERTA)+'">Atenção: acima de 130% do CDI, pode ser promoção</small>':''}`}</div>
    <div class="bar" role="img" aria-label="${esc(r.nome)}: aplicado ${brl(P)}, ganho líquido ${brl(r.gain)}, IR ${brl(r.ir)}">
     <i class="p" style="width:${P/max*100}%"></i><i class="g" style="width:${Math.max(0,r.gain)/max*100}%"></i><i class="t" style="width:${r.ir/max*100}%"></i></div>
    <div class="v">${brl(r.net)}<small>ganho ${brl(r.gain)}</small></div></div>`).join(''):'<p class="empty">Sem dados para essa combinação.</p>';
   const Ls=$('eqL').value.trim(),L=+Ls;
   if(Ls===''||!(L>0)){$('eqOut').textContent='—';$('eqNote').textContent='Digite quanto a LCI ou LCA oferecida paga.'}
   else{const e=equiv(L,m);$('eqOut').textContent=e.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do CDI';$('eqNote').textContent=`Para ${m} meses, com IR de ${pct(aliq(m),1)} sobre o lucro. Abaixo disso, a LCI/LCA de ${L.toLocaleString('pt-BR')}% do CDI rende mais.`}
-  try{localStorage.setItem('rx-of1',JSON.stringify({promo:$('promo').checked,valor2:num($('valor').value),meses:$('meses').value,prod:$('prod').value,liq:$('liq').value,eqL:$('eqL').value}))}catch(e){}
+  try{localStorage.setItem('rx-of1',JSON.stringify({valor2:num($('valor').value),meses:$('meses').value,prod:$('prod').value,liq:$('liq').value,eqL:$('eqL').value}))}catch(e){}
   const cols=res.slice(0,7);if(poup)cols.push(poup);
   if(scene3d)scene3d.update(cols,best);
 }
 
 function render(){
   const d=new Date(DATA.geradoEm);
-  $('upd').textContent=`Taxas do Open Finance e do Banco Central atualizadas em ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.`;
+  const idade=(Date.now()-d)/864e5;
+  if(idade>3)$('upd').classList.add('alerta');
+  $('upd').textContent=(idade>3?'Atenção: dados com mais de 3 dias. ':'')+`Taxas do Open Finance e do Banco Central atualizadas em ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.`;
   const I=[['cdi','CDI','% a.a.'],['selicOver','Selic over','% a.a.'],['metaSelic','Meta Selic','% a.a.'],['ipca12m','IPCA 12 meses','%'],['tr','TR do mês','%']];
   $('ind').innerHTML=I.map(([k,n,u])=>{const x=IND[k];return `<div><span>${n}</span><b>${x?.valor!=null?esc(x.valor.toLocaleString('pt-BR',{maximumFractionDigits:4}))+u:'sem dado'}</b><span>${x?.data?'referência '+esc(x.data):esc(x?.erro||'')} · SGS ${x?.serie??''}</span></div>`}).join('');
   $('cob').textContent=`Nesta atualização, ${DATA.endpointsEncontrados} instituições estavam cadastradas no diretório com dados de renda fixa bancária e ${BANKS.length} responderam com taxas para pessoa física. ${DATA.erros.length?DATA.erros.length+' não responderam ou não tinham dados.':''}`;
@@ -361,7 +361,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='meses')$('mesesR').value=Math.min(120,+e.target.value||1);
   later();
 });
-document.addEventListener('change',e=>{if(e.target.tagName==='SELECT'||e.target.id==='promo')calc()});
+document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')calc()});
 $('f').addEventListener('submit',e=>e.preventDefault());
 
 /* ---------- cena 3D ---------- */

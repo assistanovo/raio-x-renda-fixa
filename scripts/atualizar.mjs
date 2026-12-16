@@ -2,12 +2,18 @@
 //  - taxas de CDB, RDB, LCI e LCA publicadas por cada instituição nos dados abertos do Open Finance Brasil
 //  - CDI, Selic, meta Selic, IPCA 12 meses e TR do Banco Central (SGS)
 // Roda no GitHub Actions uma vez por dia. Node 20+, sem dependências.
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
 
 const DIRETORIO = 'https://data.directory.openbankingbrasil.org.br/participants';
 const FAMILIA = 'opendata-investments_bank-fixed-incomes';
 const SGS = { cdi: 4389, selicOver: 1178, metaSelic: 432, ipca12m: 13522, tr: 7811 };
 const TIMEOUT = 30000;
+const ARQ = 'docs/dados/taxas.json';
+// limites de sanidade dos indicadores (% a.a. ou % no período); fora disso, mantém o valor anterior
+const LIMITES = { cdi: [1, 50], selicOver: [1, 50], metaSelic: [1, 50], ipca12m: [-10, 40], tr: [-1, 5] };
+let anterior = null;
+try { anterior = JSON.parse(await readFile(ARQ, 'utf8')); } catch { /* primeira execução */ }
+const DIAS = ms => ms / 864e5;
 // faixas plausíveis por indexador, para descartar valores claramente errados publicados (ex.: 0% ou 2% do CDI)
 const PLAUSIVEL = { CDI: [0.5, 2.0], DI: [0.5, 2.0], SELIC: [0.5, 2.0], PRE_FIXADO: [0.02, 0.4], IPCA: [0, 0.2] };
 
@@ -107,7 +113,17 @@ function normaliza(it) {
 const geradoEm = new Date().toISOString();
 const indicadores = {};
 for (const [k, cod] of Object.entries(SGS)) {
-  try { indicadores[k] = await serie(cod); } catch (e) { indicadores[k] = { erro: String(e.message || e), serie: cod }; }
+  try {
+    const v = await serie(cod);
+    const [a, b] = LIMITES[k];
+    if (!Number.isFinite(v.valor) || v.valor < a || v.valor > b) throw new Error(`valor fora do esperado: ${v.valor}`);
+    indicadores[k] = v;
+  } catch (e) {
+    const velho = anterior?.indicadores?.[k];
+    indicadores[k] = velho?.valor != null
+      ? { ...velho, aviso: `não atualizado hoje (${String(e.message || e)}); mantido o último valor válido` }
+      : { erro: String(e.message || e), serie: cod };
+  }
 }
 
 const eps = await endpoints();
@@ -119,7 +135,13 @@ async function trabalhador() {
     try {
       const brutos = (await produtos(ep)).map(normaliza).filter(p => p.publico === 'PESSOA_NATURAL' && p.tipica != null);
       const faixa = PLAUSIVEL;
-      const validos = brutos.filter(p => { const f = faixa[p.indexador]; return !f || (p.tipica >= f[0] && p.tipica <= f[1]); });
+      const validos = brutos.filter(p => {
+        const f = faixa[p.indexador];
+        if (f && (p.tipica < f[0] || p.tipica > f[1])) return false;
+        // a taxa típica precisa estar entre o mínimo e o máximo publicados
+        if (p.minima != null && p.maxima != null && (p.tipica < p.minima - 1e-9 || p.tipica > p.maxima + 1e-9)) return false;
+        return true;
+      });
       // por combinação de produto, fica só a de maior taxa típica (com o emissor dela)
       const melhor = new Map();
       for (const p of validos) {
@@ -127,10 +149,15 @@ async function trabalhador() {
         if (!melhor.has(k) || p.tipica > melhor.get(k).tipica) melhor.set(k, p);
       }
       const its = [...melhor.values()].map(({ publico, marca, ...r }) => r);
-      if (its.length) instituicoes.push({ marca: ep.marca, organizacao: ep.organizacao, endpoint: ep.url, totalPublicado: brutos.length, descartados: brutos.length - validos.length, produtos: its });
+      if (its.length) instituicoes.push({ marca: ep.marca, organizacao: ep.organizacao, endpoint: ep.url, atualizadoEm: geradoEm, totalPublicado: brutos.length, descartados: brutos.length - validos.length, produtos: its });
       else erros.push({ marca: ep.marca, endpoint: ep.url, erro: 'sem produtos para pessoa física com taxa' });
     } catch (e) {
       erros.push({ marca: ep.marca, endpoint: ep.url, erro: String(e.message || e) });
+      // se a instituição falhou hoje, reaproveita o último dado dela por até 7 dias, marcado com a data
+      const velho = anterior?.instituicoes?.find(i => i.endpoint === ep.url);
+      if (velho && DIAS(Date.now() - new Date(velho.atualizadoEm || anterior.geradoEm)) <= 7) {
+        instituicoes.push({ ...velho, atualizadoEm: velho.atualizadoEm || anterior.geradoEm, reaproveitado: true });
+      }
     }
   }
 }
@@ -150,7 +177,15 @@ const saida = {
   instituicoes,
   erros,
 };
+// trava: se a coleta de hoje veio muito menor que a anterior, não sobrescreve e falha (o GitHub avisa por e-mail)
+const novas = instituicoes.filter(i => !i.reaproveitado).length;
+const antes = anterior?.instituicoes?.length || 0;
+if (novas < 5 || (antes && novas < antes * 0.5)) {
+  console.error(`Coleta suspeita: ${novas} instituições hoje contra ${antes} antes. Mantendo o arquivo anterior.`);
+  process.exit(1);
+}
+if (indicadores.cdi?.valor == null) { console.error('Sem CDI válido. Mantendo o arquivo anterior.'); process.exit(1); }
 await mkdir('docs/dados', { recursive: true });
-await writeFile('docs/dados/taxas.json', JSON.stringify(saida));
+await writeFile(ARQ, JSON.stringify(saida));
 console.log(`endpoints: ${eps.length} | com dados: ${instituicoes.length} | erros: ${erros.length}`);
 for (const e of erros) console.log('  falhou:', e.marca, '-', e.erro);
