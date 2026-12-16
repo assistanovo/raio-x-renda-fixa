@@ -21,7 +21,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Baixar certificados da ICP-Brasil (usados pelas APIs do Open Finance)
+        run: |
+          set -e
+          mkdir -p /tmp/icp && cd /tmp/icp
+          curl -fsSL -o ac.zip https://acraiz.icpbrasil.gov.br/credenciadas/CertificadosAC-ICP-Brasil/ACcompactado.zip
+          unzip -q -o ac.zip -d certs
+          : > /tmp/icp-brasil.pem
+          find certs -type f \( -iname '*.crt' -o -iname '*.cer' -o -iname '*.pem' \) | while read f; do
+            if grep -q 'BEGIN CERTIFICATE' "$f"; then cat "$f" >> /tmp/icp-brasil.pem; echo >> /tmp/icp-brasil.pem;
+            else openssl x509 -inform DER -in "$f" -outform PEM >> /tmp/icp-brasil.pem 2>/dev/null || true; fi
+          done
+          echo "certificados: $(grep -c 'BEGIN CERTIFICATE' /tmp/icp-brasil.pem)"
       - name: Buscar taxas no Open Finance e no Banco Central
+        env:
+          NODE_EXTRA_CA_CERTS: /tmp/icp-brasil.pem
         run: node scripts/atualizar.mjs
       - name: Salvar se mudou
         run: |
