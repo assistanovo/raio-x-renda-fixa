@@ -128,6 +128,8 @@ footer p{max-width:900px;margin:0 auto 8px}
 
 select{width:100%;min-height:46px;padding:0 12px;border-radius:12px;border:1px solid #2a4d3a;background:#05170f;color:var(--ink);font:600 16px Inter,sans-serif}
 select:focus{border-color:var(--green);outline:none}
+.chk{display:flex;align-items:center;gap:10px;margin-top:16px;color:var(--ink);font-size:15px;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--green)}
 .upd{font-size:13px;color:var(--mute);margin-top:12px}
 .row .nm small.liq{display:block}
 .rng{font-size:13px;color:var(--mute)}
@@ -175,6 +177,8 @@ select:focus{border-color:var(--green);outline:none}
         <option value="DATA_VENCIMENTO">Só no vencimento</option>
       </select></div>
     </div>
+    <label class="chk"><input type="checkbox" id="promo"> Incluir taxas a partir de 130% do CDI</label>
+    <p class="hint" style="margin-top:4px">Ficam de fora por padrão porque o Open Finance não informa limite de valor nem público, e taxas assim costumam ser promoções para valores pequenos ou novos clientes.</p>
     <div class="winner" id="win" aria-live="polite">Carregando taxas…</div>
     <p class="upd" id="upd"></p>
   </form>
@@ -213,7 +217,7 @@ select:focus{border-color:var(--green);outline:none}
   <h2>Como a conta é feita</h2>
   <p class="sub">A simulação faz o dinheiro crescer com juros compostos e cobra o imposto só sobre o lucro, no resgate. Premissas: as taxas ficam constantes no prazo todo, o mês conta como 30 dias, e a inflação futura do IPCA+ usa o IPCA dos últimos 12 meses.</p>
   <div class="steps">
-    <div class="step"><h3>De onde vem a taxa de cada banco</h3><p>No Open Finance, cada instituição publica as taxas que praticou em quatro faixas, com a mediana e o percentual de operações de cada uma. Usamos a mediana da faixa onde se chega à metade das operações, que é a taxa típica do banco. O mínimo e o máximo publicados aparecem ao lado.</p></div>
+    <div class="step"><h3>De onde vem a taxa de cada banco</h3><p>No Open Finance, cada instituição publica as taxas que praticou em quatro faixas, com a mediana e o percentual de operações de cada uma. Usamos a mediana da faixa onde se chega à metade das operações, que é a taxa típica do banco. O mínimo e o máximo publicados aparecem ao lado. Quando um banco publica vários produtos parecidos, vale o de maior taxa típica.</p></div>
     <div class="step"><h3>Prazo</h3><p>O Open Finance agrupa os produtos por prazo de vencimento: até 360 dias, de 361 a 1.080 dias e acima de 1.080 dias. Usamos a faixa que contém o prazo escolhido.</p></div>
     <div class="step"><h3>Taxa bruta do ano</h3><p>% do CDI vira taxa multiplicando pelo CDI. No IPCA+, juro e inflação se multiplicam: (1 + juro) × (1 + IPCA) − 1.</p></div>
     <div class="step"><h3>Juros compostos</h3><p>Valor final = valor × (1 + taxa)<sup>meses/12</sup>. Poupança rende TR mais 0,5% ao mês enquanto a meta Selic estiver acima de 8,5% ao ano. Abaixo disso, TR mais 70% da meta Selic (Lei 8.177/1991, art. 12).</p></div>
@@ -271,6 +275,7 @@ const fmtTaxa=(v,idx)=>idx==='CDI'?(v*100).toLocaleString('pt-BR',{maximumFracti
 let DATA=null,IND={},BANKS=[],R=[],scene3d=null;
 let saved={};try{saved=JSON.parse(localStorage.getItem('rx-of1')||'{}')}catch(e){}
 for(const k of ['meses','prod','liq','eqL'])if(saved[k]!=null)$(k).value=saved[k];
+if(saved.promo)$('promo').checked=true;
 if(saved.valor2!=null)$('valor').value=milhar(saved.valor2);
 $('mesesR').value=Math.min(120,+$('meses').value||24);
 
@@ -291,8 +296,10 @@ function pick(m){
   const out=[];
   for(const inst of BANKS){
     let best=null;
+    const teto=1.3*IND.cdi.valor/100,promo=$('promo').checked;
     for(const p of inst.produtos){
       if(!tipos.includes(p.tipo)||p.indexador!==idx||p.vencimento!==b)continue;
+      if(!promo&&grossRate(idx,p.tipica)>=teto-1e-9)continue;
       if(liq&&p.resgate!==liq)continue;
       if(!best||p.tipica>best.tipica)best=p;
     }
@@ -322,7 +329,7 @@ function calc(){
   const Ls=$('eqL').value.trim(),L=+Ls;
   if(Ls===''||!(L>0)){$('eqOut').textContent='—';$('eqNote').textContent='Digite quanto a LCI ou LCA oferecida paga.'}
   else{const e=equiv(L,m);$('eqOut').textContent=e.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do CDI';$('eqNote').textContent=`Para ${m} meses, com IR de ${pct(aliq(m),1)} sobre o lucro. Abaixo disso, a LCI/LCA de ${L.toLocaleString('pt-BR')}% do CDI rende mais.`}
-  try{localStorage.setItem('rx-of1',JSON.stringify({valor2:num($('valor').value),meses:$('meses').value,prod:$('prod').value,liq:$('liq').value,eqL:$('eqL').value}))}catch(e){}
+  try{localStorage.setItem('rx-of1',JSON.stringify({promo:$('promo').checked,valor2:num($('valor').value),meses:$('meses').value,prod:$('prod').value,liq:$('liq').value,eqL:$('eqL').value}))}catch(e){}
   const cols=res.slice(0,7);if(poup)cols.push(poup);
   if(scene3d)scene3d.update(cols,best);
 }
@@ -334,7 +341,7 @@ function render(){
   $('ind').innerHTML=I.map(([k,n,u])=>{const x=IND[k];return `<div><span>${n}</span><b>${x?.valor!=null?esc(x.valor.toLocaleString('pt-BR',{maximumFractionDigits:4}))+u:'sem dado'}</b><span>${x?.data?'referência '+esc(x.data):esc(x?.erro||'')} · SGS ${x?.serie??''}</span></div>`}).join('');
   $('cob').textContent=`Nesta atualização, ${DATA.endpointsEncontrados} instituições estavam cadastradas no diretório com dados de renda fixa bancária e ${BANKS.length} responderam com taxas para pessoa física. ${DATA.erros.length?DATA.erros.length+' não responderam ou não tinham dados.':''}`;
   // sugestão da equivalência: maior LCA/LCI pós típica publicada para o prazo atual
-  if(!$('eqL').value){const m=+$('meses').value||24,b=banda(m);let top=null;for(const i of BANKS)for(const p of i.produtos)if((p.tipo==='LCA'||p.tipo==='LCI')&&p.indexador==='CDI'&&p.vencimento===b&&(!top||p.tipica>top.p.tipica))top={p,n:i.marca};
+  if(!$('eqL').value){const m=+$('meses').value||24,b=banda(m);let top=null;for(const i of BANKS)for(const p of i.produtos)if((p.tipo==='LCA'||p.tipo==='LCI')&&p.indexador==='CDI'&&p.vencimento===b&&p.tipica<1.3&&(!top||p.tipica>top.p.tipica))top={p,n:i.marca};
     if(top){$('eqL').value=+(top.p.tipica*100).toFixed(1);$('eqSrc').textContent=`Começa com a maior taxa típica de ${top.p.tipo} publicada no Open Finance: ${top.n}.`}}
   calc();
 }
@@ -354,7 +361,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='meses')$('mesesR').value=Math.min(120,+e.target.value||1);
   later();
 });
-document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')calc()});
+document.addEventListener('change',e=>{if(e.target.tagName==='SELECT'||e.target.id==='promo')calc()});
 $('f').addEventListener('submit',e=>e.preventDefault());
 
 /* ---------- cena 3D ---------- */
