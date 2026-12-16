@@ -253,9 +253,9 @@ select:focus{border-color:var(--green);outline:none}
   <p>Simulação educativa. A taxa de cada banco é a típica publicada no Open Finance, não uma oferta garantida: a taxa que você recebe depende do produto, do prazo, do valor e do dia. Não é recomendação de investimento nem promessa de rentabilidade. A conta não inclui IOF nem venda antes do vencimento.</p>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="t/three.min.js"></script>
+<script src="t/GLTFLoader.js"></script>
+<script src="t/RoomEnvironment.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -386,12 +386,12 @@ function init3d(){
   const N=260,pg=new THREE.BufferGeometry(),pa=new Float32Array(N*3);
   for(let i=0;i<N;i++){const r=3+Math.random()*7,a=Math.random()*6.28;pa[i*3]=Math.cos(a)*r;pa[i*3+1]=Math.random()*7;pa[i*3+2]=Math.sin(a)*r}
   pg.setAttribute('position',new THREE.BufferAttribute(pa,3));
-  const dust=new THREE.Points(pg,new THREE.PointsMaterial({color:0xf2c14e,size:.05,transparent:true,opacity:.7,depthWrite:false}));sc.add(dust);
+  const dust=new THREE.Points(pg,new THREE.PointsMaterial({color:0xcfeebb,size:.05,transparent:true,opacity:.7,depthWrite:false}));sc.add(dust);
 
   const S={cols:[],coinParts:null,scanner:null,sprout:null,top:.87,t0:0,scanY:1.2,scanT:-1,win:null};
   const COIN=.34,STEP=.16*COIN*1.02,MAXC=34;
   const ld=new THREE.GLTFLoader();
-  let got=0;const TOT=470000;
+  let got=0;const TOT=785000;
   const load=u=>fetch(u).then(async r=>{const rd=r.body.getReader(),ch=[];for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('ld').textContent=`Carregando cena 3D… ${Math.min(99,Math.round(got/TOT*100))}%`}return new TextDecoder().decode(await new Blob(ch).arrayBuffer())}).then(t=>new Promise((ok,no)=>ld.parse(t,'',ok,no)));
   Promise.all([load('palco.json'),load('moeda.json')]).then(([pal,moe])=>{
     $('ld').textContent='';
@@ -424,7 +424,7 @@ function init3d(){
       c.g.position.set(c.x,S.top,c.z);
       const tgt=3+Math.max(0,Math.round(r.gain/max*(MAXC-3)));
       // moedas novas caem, excedentes sobem e somem
-      for(let k=c.coins.length;k<tgt;k++)c.coins.push({born:now+(RM?-9:(k-c.n)*.035+i*.08),die:0,spin:Math.random()*6.28,wob:Math.random()*.06});
+      for(let k=c.coins.length;k<tgt;k++)c.coins.push({born:now+(RM?-9:Math.max(0,k-c.n)*.07+i*.12),die:0,spin:Math.random()*6.28,wob:Math.random()*.05,turns:1+Math.floor(Math.random()*3),drift:(Math.random()-.5)*.6});
       c.coins.forEach((cn,k)=>{cn.die=k>=tgt?(cn.die||now):0});
       c.target=tgt;c.n=tgt;
       c.el.style.opacity=(r===best||r.poup||(W>=640&&i<3))?1:0;c.el.classList.toggle('win',r===best);
@@ -458,12 +458,14 @@ function init3d(){
     if(S.coinParts)S.cols.forEach(c=>{
       let cnt=0;
       c.coins.forEach((cn,k)=>{
-        const t=(now-cn.born)/.7;if(t<0)return;
-        const hY=k*STEP;let y=hY+(1-bounce(t))*5,sc=1;
+        // cai do alto girando, quica de leve ao assentar na pilha
+        const t=(now-cn.born)/.85;if(t<0)return;
+        const hY=k*STEP;let y,flip=0,tilt=0,dx=0,sc=1;
+        if(t<1){y=hY+(8-hY*.3)*(1-t*t);flip=(1-t*t)*cn.turns*Math.PI;dx=cn.drift*(1-t*t)}
+        else{const b=(t-1)/.4;y=hY+(b<1?Math.sin(b*Math.PI)*.06*(1-b):0);tilt=b<1?Math.sin(b*Math.PI*3)*(1-b)*.14:0}
         if(cn.die){const d=(now-cn.die)/.5;if(d>1)return;y=hY+ease(d)*2;sc=1-ease(d)}
-        const sp=t<1?(1-t)*8:0;
-        e.set(Math.sin(cn.spin+sp)*cn.wob,cn.spin+sp,Math.cos(cn.spin)*cn.wob);q.setFromEuler(e);
-        v.set(Math.sin(cn.spin*3)*.015,y+STEP/2,Math.cos(cn.spin*3)*.015);sv.set(COIN*sc,COIN*sc,COIN*sc);
+        e.set(flip+tilt+Math.sin(cn.spin)*cn.wob,cn.spin,Math.cos(cn.spin)*cn.wob);q.setFromEuler(e);
+        v.set(Math.sin(cn.spin*3)*.015+dx,y+STEP/2,Math.cos(cn.spin*3)*.015);sv.set(COIN*sc,COIN*sc,COIN*sc);
         m4.compose(v,q,sv);c.meshes.forEach(im=>im.setMatrixAt(cnt,m4));cnt++;
       });
       c.coins=c.coins.filter(cn=>!(cn.die&&now-cn.die>.5));
