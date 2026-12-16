@@ -15,7 +15,7 @@ let anterior = null;
 try { anterior = JSON.parse(await readFile(ARQ, 'utf8')); } catch { /* primeira execução */ }
 const DIAS = ms => ms / 864e5;
 // faixas plausíveis por indexador, para descartar valores claramente errados publicados (ex.: 0% ou 2% do CDI)
-const PLAUSIVEL = { CDI: [0.5, 2.0], DI: [0.5, 2.0], SELIC: [0.5, 2.0], PRE_FIXADO: [0.02, 0.4], IPCA: [0, 0.2] };
+const PLAUSIVEL = { CDI: [0.5, 2.0], DI: [0.5, 2.0], SELIC: [0.5, 2.0], PRE_FIXADO: [0.02, 0.4], IPCA: [0.0001, 0.2] }; // 0% é erro de publicação (visto em LCI/LCA IPCA+ da Santander Corretora)
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function getJSON(url, tentativas = 2) {
