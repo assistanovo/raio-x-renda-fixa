@@ -153,7 +153,7 @@ select:focus{border-color:var(--green);outline:none}
     <h1>Comparador de Renda Fixa</h1>
     <p class="lede">Escolha o investimento. A gente compara todos os bancos que publicam taxas no Open Finance e empilha o que fica com você depois do imposto.</p>
     <div class="grid2">
-      <div><label for="valor">Valor aplicado (R$)</label><input id="valor" type="number" inputmode="decimal" min="100" step="100" value="50000"></div>
+      <div><label for="valor">Valor aplicado (R$)</label><input id="valor" type="text" inputmode="numeric" value="10.000"></div>
       <div><label for="meses">Prazo (meses)</label><input id="meses" type="number" inputmode="numeric" min="1" max="360" value="24"></div>
     </div>
     <div class="range"><label for="mesesR">Arraste o prazo <output id="mesesO">24 meses</output></label><input id="mesesR" type="range" min="1" max="120" value="24"></div>
@@ -259,6 +259,8 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
 const pct=(v,d=2)=>(v*100).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const num=v=>+String(v).replace(/\D/g,'')||0;
+const milhar=v=>{const n=num(v);return n?n.toLocaleString('pt-BR'):''};
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const aliq=m=>{const d=m*30;return d<=180?.225:d<=360?.2:d<=720?.175:.15};
 const banda=m=>{const d=m*30;return d<=360?'1_360':d<=1080?'361_1080':'1081+'};
@@ -268,7 +270,8 @@ const fmtTaxa=(v,idx)=>idx==='CDI'?(v*100).toLocaleString('pt-BR',{maximumFracti
 
 let DATA=null,IND={},BANKS=[],R=[],scene3d=null;
 let saved={};try{saved=JSON.parse(localStorage.getItem('rx-of1')||'{}')}catch(e){}
-for(const k of ['valor','meses','prod','liq','eqL'])if(saved[k]!=null)$(k).value=saved[k];
+for(const k of ['meses','prod','liq','eqL'])if(saved[k]!=null)$(k).value=saved[k];
+if(saved.valor2!=null)$('valor').value=milhar(saved.valor2);
 $('mesesR').value=Math.min(120,+$('meses').value||24);
 
 function grossRate(idx,t){const cdi=IND.cdi?.valor/100,ipca=IND.ipca12m?.valor/100;return idx==='CDI'?t*cdi:idx==='IPCA'?(1+t)*(1+ipca)-1:t}
@@ -300,7 +303,7 @@ function pick(m){
 
 function calc(){
   if(!DATA)return;
-  const P=Math.max(1,+$('valor').value||0),m=Math.max(1,Math.min(360,Math.round(+$('meses').value||1)));
+  const P=Math.max(1,num($('valor').value)),m=Math.max(1,Math.min(360,Math.round(+$('meses').value||1)));
   $('mesesO').textContent=m+(m===1?' mês':' meses');
   const {tipo,idx,b,out}=pick(m);
   const res=out.map(r=>sim(r,P,m)).sort((a,b)=>b.net-a.net);
@@ -319,7 +322,7 @@ function calc(){
   const Ls=$('eqL').value.trim(),L=+Ls;
   if(Ls===''||!(L>0)){$('eqOut').textContent='—';$('eqNote').textContent='Digite quanto a LCI ou LCA oferecida paga.'}
   else{const e=equiv(L,m);$('eqOut').textContent=e.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do CDI';$('eqNote').textContent=`Para ${m} meses, com IR de ${pct(aliq(m),1)} sobre o lucro. Abaixo disso, a LCI/LCA de ${L.toLocaleString('pt-BR')}% do CDI rende mais.`}
-  try{localStorage.setItem('rx-of1',JSON.stringify({valor:$('valor').value,meses:$('meses').value,prod:$('prod').value,liq:$('liq').value,eqL:$('eqL').value}))}catch(e){}
+  try{localStorage.setItem('rx-of1',JSON.stringify({valor2:num($('valor').value),meses:$('meses').value,prod:$('prod').value,liq:$('liq').value,eqL:$('eqL').value}))}catch(e){}
   const cols=res.slice(0,7);if(poup)cols.push(poup);
   if(scene3d)scene3d.update(cols,best);
 }
@@ -346,6 +349,7 @@ fetch('dados/taxas.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.
 
 let t;const later=()=>{clearTimeout(t);t=setTimeout(calc,150)};
 document.addEventListener('input',e=>{
+  if(e.target.id==='valor'){const el=e.target,dig=el.value.slice(0,el.selectionStart).replace(/\D/g,'').length;el.value=milhar(el.value);let i=0,c=0;while(i<el.value.length&&c<dig){if(/\d/.test(el.value[i]))c++;i++}try{el.setSelectionRange(i,i)}catch(_){}}
   if(e.target.id==='mesesR')$('meses').value=e.target.value;
   if(e.target.id==='meses')$('mesesR').value=Math.min(120,+e.target.value||1);
   later();
