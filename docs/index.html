@@ -391,18 +391,20 @@ function init3d(){
   const S={cols:[],coinParts:null,scanner:null,sprout:null,top:.87,t0:0,scanY:1.2,scanT:-1,win:null};
   const COIN=.34,STEP=.16*COIN*1.02,MAXC=34;
   const ld=new THREE.GLTFLoader();
-  let got=0;const TOT=785000;
+  let got=0;const TOT=1150000;
   const load=u=>fetch(u).then(async r=>{const rd=r.body.getReader(),ch=[];for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('ld').textContent=`Carregando cena 3D… ${Math.min(99,Math.round(got/TOT*100))}%`}return new TextDecoder().decode(await new Blob(ch).arrayBuffer())}).then(t=>new Promise((ok,no)=>ld.parse(t,'',ok,no)));
-  Promise.all([load('palco.json'),load('moeda.json')]).then(([pal,moe])=>{
+  Promise.all([load('palco.json'),load('moeda.json'),load('coroa.json')]).then(([pal,moe,cor])=>{
     $('ld').textContent='';
     const st=pal.scene;st.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;
       if(o.material.name==='Pedra'){o.material.color.set(0x0c3d26);o.material.roughness=.55;o.material.envMapIntensity=.5}
       if(o.material.name==='Vidro'){o.material=new THREE.MeshPhysicalMaterial({color:0xbff5cf,transparent:true,opacity:.06,roughness:.05,metalness:0,side:THREE.DoubleSide,depthWrite:false});o.castShadow=false}
       if(o.material.name==='Filete'){o.material.emissive=new THREE.Color(0x3fae62);o.material.emissiveIntensity=.8}}});
     S.scanner=st.getObjectByName('Scanner');S.scanY=S.scanner.position.y;S.sprout=st.getObjectByName('Broto');
-    S.sprout.parent.remove(S.sprout);root.add(S.sprout);S.sprout.scale.setScalar(0);
+    S.sprout.parent.remove(S.sprout);
+    // coroa (Blender) no topo da pilha vencedora
+    S.sprout=new THREE.Group();const cw=cor.scene;cw.traverse(o=>{if(o.isMesh){o.castShadow=true;if(/Rubi|Esmeralda|Safira/.test(o.material.name)){o.material.emissive=o.material.color.clone();o.material.emissiveIntensity=.35}}});S.sprout.add(cw);root.add(S.sprout);S.sprout.scale.setScalar(0);
     root.add(st);
-    S.coinParts=[];moe.scene.traverse(o=>{if(o.isMesh)S.coinParts.push(o)});
+    S.coinParts=[];moe.scene.traverse(o=>{if(o.isMesh){o.material.envMapIntensity=.75;S.coinParts.push(o)}});
     scene3d={update};calc();
     resize();
   }).catch(()=>{$('ld').textContent='Não foi possível carregar o 3D. A simulação abaixo funciona normalmente.'});
@@ -486,9 +488,12 @@ function init3d(){
     }
     // broto nasce no topo da pilha vencedora
     if(S.sprout&&S.win){
-      const k=ease((now-S.sproutT-.6)/.9),grow=RM?1:k*(1+Math.sin(k*Math.PI)*.15);
-      S.sprout.position.set(S.win.x,S.top+S.win.target*STEP,S.win.z);
-      S.sprout.scale.setScalar(.55*grow);S.sprout.rotation.y=Math.sin(now*.8)*.3;
+      // coroa cai do alto, quica, depois gira e flutua sobre a pilha
+      const ct=RM?9:(now-S.sproutT-1.2)/1.1,topY=S.top+S.win.target*STEP+.04;
+      const yy=ct<0?20:ct<1?topY+(1-bounce(ct))*4:topY+.08+Math.sin(now*2.2)*.06;
+      S.sprout.position.set(S.win.x,yy,S.win.z);
+      const pop=ct<1?1:1+Math.max(0,.18*Math.sin((ct-1)*9)*Math.exp(-(ct-1)*4));
+      S.sprout.scale.setScalar(ct<0?0:.46*pop);S.sprout.rotation.set(Math.sin(now*1.6)*.08,now*1.1,Math.cos(now*1.3)*.08);
     }
     ren.render(sc,cam);
   }
