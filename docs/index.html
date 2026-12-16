@@ -96,11 +96,18 @@ input[type=range]{width:100%;accent-color:var(--green);height:32px}
 
 /* results */
 .rows{display:grid;gap:14px;margin-top:24px}
-.susp{margin-top:26px;padding:16px 18px;border-radius:14px;border:1px solid #8a6a1f;background:rgba(242,193,78,.07)}
-.susp summary{cursor:pointer;color:var(--mute)}.susp summary b{color:var(--gold)}
-.susp .sp{padding:12px 0;border-top:1px solid var(--line)}.susp .sp:first-of-type{margin-top:12px}
-.susp .sp span{color:var(--mute);font-size:14px}.susp ul{margin:6px 0 0 18px;color:var(--mute);font-size:14px}
-.susp small.tp{display:inline-block;padding:1px 7px;border-radius:99px;background:rgba(133,187,101,.15);color:var(--green);font-size:11px;font-weight:700}
+.of{margin-top:14px;padding:12px 14px 10px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02);min-width:0}
+.of legend{padding:0 6px;font:800 14px Manrope,Inter,sans-serif;color:var(--gold);display:flex;align-items:center;gap:8px}
+.of legend button{border:0;background:none;color:var(--mute);font-size:13px;cursor:pointer;text-decoration:underline}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg label{margin:0;display:inline-flex;align-items:center;padding:6px 10px;border-radius:99px;border:1px solid var(--line);font-size:13px;cursor:pointer;color:var(--mute);position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}.seg label:has(input:checked){background:var(--green);border-color:var(--green);color:#06210f;font-weight:700}
+.seg label:has(input:focus-visible){outline:2px solid var(--gold)}
+.of .g3{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;align-items:end}
+.of .regua{margin-top:8px;font-size:13px;color:var(--mute)}.of .regua b{color:var(--ink)}.of .regua button{border:0;background:none;color:var(--green);font-weight:700;cursor:pointer;padding:0;text-decoration:underline;font-size:13px}
+.of .regua .up{color:var(--green)}.of .regua .dn{color:#e8a05a}
+.add{margin-top:12px;width:100%;min-height:40px;border-radius:12px;border:1px dashed var(--line);background:none;color:var(--ink);font-weight:700;cursor:pointer}
+.add[hidden]{display:none}
+
 .row{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) minmax(0,150px);gap:14px;align-items:center}
 .row .nm{font-weight:600}
 .row .nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
@@ -166,7 +173,7 @@ select:focus{border-color:var(--green);outline:none}
 <body>
 <nav>
   <a class="brand" href="#hero" aria-label="Thrive, Raio-X da Renda Fixa"><span>Thrive <small>Raio-X da Renda Fixa</small></span></a>
-  <div class="links"><a href="#glossario">Entenda</a><a href="#ranking">Ranking</a><a href="#indicadores">Indicadores</a><a href="#equiv">Equivalência</a><a href="#metodo">Como calculamos</a><a href="#fontes">Fontes</a></div>
+  <div class="links"><a href="#glossario">Entenda</a><a href="#ranking">Resultado</a><a href="#indicadores">Indicadores</a><a href="#metodo">Como calculamos</a><a href="#fontes">Fontes</a></div>
   <a class="btn" href="#cta">Falar com assessor</a>
 </nav>
 
@@ -176,36 +183,16 @@ select:focus{border-color:var(--green);outline:none}
   <div id="legenda" aria-hidden="true"></div>
   <form class="panel" id="f" autocomplete="off">
     <h1>Comparador de Renda Fixa</h1>
-    <p class="lede">Diga quanto quer investir e por quanto tempo. A gente mostra, banco por banco, com quanto você sai no fim, já descontado o imposto.</p>
+    <p class="lede">Recebeu uma oferta de CDB, LCI ou LCA? Digite as taxas que te ofereceram e veja qual deixa mais dinheiro no seu bolso, já descontado o imposto.</p>
     <div class="grid2">
       <div><label for="valor">Quanto vai investir (R$)</label><input id="valor" type="text" inputmode="numeric" value="10.000"></div>
       <div><label for="meses">Por quantos meses</label><input id="meses" type="number" inputmode="numeric" min="1" max="360" value="24"></div>
     </div>
     <div class="range"><label for="valorR">Arraste o valor <output id="valorO">R$ 10.000</output></label><input id="valorR" type="range" min="10000" max="1000000" step="10000" value="10000"></div>
     <div class="range"><label for="mesesR">Arraste o prazo <output id="mesesO">24 meses</output></label><input id="mesesR" type="range" min="1" max="120" value="24"></div>
-    <div class="grid2" style="margin-top:8px">
-      <div><label for="prod">Em qual investimento</label><select id="prod">
-        <option value="ALL">O que render mais (todos)</option>
-        <optgroup label="Acompanha os juros do país (% do CDI)">
-        <option value="CDB|CDI">CDB, tem IR</option>
-        <option value="LCI|CDI">LCI, sem IR</option>
-        <option value="LCA|CDI">LCA, sem IR</option></optgroup>
-        <optgroup label="Taxa fixa, sabe quanto vai ganhar (pré)">
-        <option value="CDB|PRE_FIXADO">CDB pré, tem IR</option>
-        <option value="LCI|PRE_FIXADO">LCI pré, sem IR</option>
-        <option value="LCA|PRE_FIXADO">LCA pré, sem IR</option></optgroup>
-        <optgroup label="Inflação + juro fixo (IPCA+)">
-        <option value="CDB|IPCA">CDB IPCA+, tem IR</option>
-        <option value="LCI|IPCA">LCI IPCA+, sem IR</option>
-        <option value="LCA|IPCA">LCA IPCA+, sem IR</option></optgroup>
-      </select></div>
-      <div><label for="liq">Quando pode sacar</label><select id="liq">
-        <option value="">Tanto faz</option>
-        <option value="DIARIA">A qualquer dia</option>
-        <option value="DATA_VENCIMENTO">Só no fim do prazo</option>
-      </select></div>
-    </div>
-    <div class="winner" id="win" aria-live="polite">Carregando taxas…</div>
+    <div id="ofertas"></div>
+    <button type="button" class="add" id="add">+ Comparar mais uma oferta</button>
+    <div class="winner" id="win" aria-live="polite">Digite a taxa de pelo menos uma oferta.</div>
     <p class="upd" id="upd"></p>
   </form>
   <a class="cue" href="#ranking">Próximo<svg viewBox="0 0 24 24" fill="none" stroke="#85bb65" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
@@ -218,17 +205,14 @@ select:focus{border-color:var(--green);outline:none}
     <div><b>CDI</b><p>Taxa de juros que os bancos usam entre si e que anda junto com a Selic. "120% do CDI" quer dizer que você ganha 1,2 vez essa taxa.</p></div>
     <div><b>Pré e IPCA+</b><p>No pré, a taxa é fixa desde o primeiro dia. No IPCA+, você ganha a inflação mais um juro fixo.</p></div>
     <div><b>IR</b><p>CDB paga imposto de renda só sobre o lucro, e ele cai quanto mais tempo você deixa: de 22,5% para 15%. LCI, LCA e poupança são isentas para pessoa física.</p></div>
-    <div><b>Taxa típica</b><p>A taxa que o banco mais praticou, segundo o que ele mesmo publica no Open Finance. A sua pode ser um pouco diferente.</p></div>
+    <div><b>Régua do mercado</b><p>A mediana das taxas que os bancos informam no Open Finance para o mesmo tipo e prazo. Serve para saber se a sua oferta está acima ou abaixo do comum, não é uma oferta.</p></div>
   </div>
 </div></section>
 
 <section id="ranking" class="band" style="background:var(--bg2)"><div class="wrap">
-  <h2 id="resTitle">Ranking dos bancos</h2>
+  <h2 id="resTitle">Comparação detalhada</h2>
   <p class="sub" id="resSub"></p>
   <div class="rows" id="rows"></div>
-  <details class="susp" id="susp" hidden><summary><b><span id="suspN">0</span> taxas ficaram de fora do ranking</b> porque não passaram nas nossas checagens. Confirme direto com o banco antes de investir.</summary>
-    <p class="sub">O Open Finance mostra taxas que cada banco já praticou, não a oferta de hoje. Por isso, separamos o que parece promoção, erro de publicação ou oferta pontual.</p>
-    <div id="suspRows"></div></details>
   <div class="key"><span style="--k:#2c5a41">O que você investiu</span><span style="--k:#85bb65">Seu lucro, já sem IR</span><span style="--k:#c9893a">Imposto de renda</span></div>
 </div></section>
 
@@ -238,28 +222,15 @@ select:focus{border-color:var(--green);outline:none}
   <div class="ind" id="ind"></div>
 </div></section>
 
-<section id="equiv" class="band"><div class="wrap">
-  <div>
-    <h2>Isenta x tributada</h2>
-    <p style="margin-top:12px">Pra empatar com uma LCI ou LCA, quanto o CDB precisa pagar no mesmo prazo? A conta considera o IR da faixa do prazo escolhido.</p>
-    <div style="margin-top:16px"><label for="eqL">LCI/LCA paga (% do CDI)</label><input id="eqL" type="number" step="0.1" placeholder="% do CDI"></div>
-    <p id="eqSrc" style="margin-top:8px;font-size:14px"></p>
-  </div>
-  <div>
-    <p>O CDB precisa pagar pelo menos</p>
-    <div class="big" id="eqOut">—</div>
-    <p id="eqNote" style="margin-top:8px"></p>
-  </div>
-</div></section>
-
 <section id="metodo" class="band" style="background:var(--bg2)"><div class="wrap">
   <h2>Como a conta é feita</h2>
   <p class="sub">A simulação faz o dinheiro crescer com juros compostos e cobra o imposto só sobre o lucro, no resgate. Premissas: as taxas ficam constantes no prazo todo, o mês conta como 30 dias, e a inflação futura do IPCA+ usa o IPCA dos últimos 12 meses.</p>
   <div class="steps">
-    <div class="step"><h3>De onde vem a taxa de cada banco</h3><p>No Open Finance, cada instituição publica as taxas que praticou em quatro faixas, com a mediana e o percentual de operações de cada uma. Usamos a mediana da faixa onde se chega à metade das operações, que é a taxa típica do banco. O mínimo e o máximo publicados aparecem ao lado. Quando um banco publica vários produtos parecidos, vale o de maior taxa típica.</p></div>
-    <div class="step"><h3>Prazo</h3><p>O Open Finance agrupa os produtos por prazo de vencimento: até 360 dias, de 361 a 1.080 dias e acima de 1.080 dias. Usamos a faixa que contém o prazo escolhido.</p></div>
+    <div class="step"><h3>As taxas são as suas</h3><p>A conta usa só as taxas que você digita. Se a oferta tiver limite de valor, o que passar dele é calculado na poupança, e isso aparece escrito no resultado.</p></div>
+    <div class="step"><h3>Régua do mercado</h3><p>No Open Finance, cada banco publica as taxas que já praticou, por tipo e prazo de vencimento (até 360 dias, 361 a 1.080 dias, acima de 1.080 dias). A régua é a mediana dessas taxas entre todos os bancos, para o tipo e a faixa de prazo da oferta. Por ser mediana, promoções e erros isolados quase não mexem nela.</p></div>
     <div class="step"><h3>Taxa bruta do ano</h3><p>% do CDI vira taxa multiplicando pelo CDI. No IPCA+, juro e inflação se multiplicam: (1 + juro) × (1 + IPCA) − 1.</p></div>
     <div class="step"><h3>Juros compostos</h3><p>Valor final = valor × (1 + taxa)<sup>meses/12</sup>. Poupança rende TR e mais 0,5% ao mês, um multiplicado pelo outro: (1 + TR) × 1,005 − 1, enquanto a meta Selic estiver acima de 8,5% ao ano. Abaixo disso, TR mais 70% da meta Selic (Lei 8.177/1991, art. 12).</p></div>
+    <div class="step"><h3>CDB equivalente</h3><p>Para LCI e LCA, mostramos quanto um CDB precisaria pagar, em % do CDI, para deixar o mesmo valor no bolso no mesmo prazo, já com o IR.</p></div>
     <div class="step"><h3>IR só sobre o lucro</h3><p>A alíquota cai com o tempo aplicado (Lei 11.033/2004, art. 1º). LCI e LCA são isentas para pessoa física (mesma lei, art. 3º), e a poupança também (Lei 8.981/1995, art. 68).</p></div>
   </div>
   <div class="ir">
@@ -309,142 +280,137 @@ const aliq=m=>{const d=m*30;return d<=180?.225:d<=360?.2:d<=720?.175:.15};
 const banda=m=>{const d=m*30;return d<=360?'1_360':d<=1080?'361_1080':'1081+'};
 const BANDA={'1_360':'até 360 dias','361_1080':'361 a 1.080 dias','1081+':'acima de 1.080 dias'};
 const LIQ={DIARIA:'liquidez diária',DATA_VENCIMENTO:'resgate no vencimento',DIARIA_PRAZO_CARENCIA:'diária após carência'};
-const fmtTaxa=(v,idx)=>idx==='CDI'?(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do CDI':idx==='IPCA'?'IPCA + '+pct(v):pct(v)+' a.a.';
 
 let DATA=null,IND={},BANKS=[],R=[],scene3d=null;
 // o GitHub Pages guarda a página em cache por até 10 min; se houver versão nova, recarrega sozinho
-const VERSAO='1797385845';
+const VERSAO='1797386308';
 fetch('versao.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(v&&v!==VERSAO&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{});
 // não guarda nada no navegador: cada visita começa do zero (e apaga o que versões antigas guardaram)
 let saved={};try{['rx-of1','rx-of2'].forEach(k=>localStorage.removeItem(k))}catch(e){}
-for(const k of ['meses','prod','liq','eqL'])if(saved[k]!=null)$(k).value=saved[k];
 if(saved.valor2!=null)$('valor').value=milhar(saved.valor2);
 $('mesesR').value=Math.min(120,+$('meses').value||24);
 $('valorR').value=Math.round(num($('valor').value)/10000)*10000;$('valorO').textContent='R$ '+num($('valor').value).toLocaleString('pt-BR');
 
 function grossRate(idx,t){const cdi=IND.cdi?.valor/100,ipca=IND.ipca12m?.valor/100;return idx==='CDI'?t*cdi:idx==='IPCA'?(1+t)*(1+ipca)-1:t}
-const ALERTA='Rende tanto quanto um CDB acima de 130% do CDI: pode ser uma promoção momentânea ou só para novos clientes, com limite de valor. Confirme as condições com a instituição.';
-// compara o rendimento líquido do produto com o de um CDB de 130% do CDI no mesmo prazo (pega também LCI/LCA e pré fora da curva)
-const alta=r=>{if(r.poup)return false;const m=Math.max(1,Math.min(360,Math.round(+$('meses').value||1))),a=r.ir?grossRate(r.idx,r.taxa)*(1-aliq(m)):grossRate(r.idx,r.taxa);return a>=1.3*IND.cdi.valor/100*(1-aliq(m))-1e-9};
 function sim(r,P,m){
   const y=m/12;let gross,a;
   if(r.poup){const meta=IND.metaSelic.valor/100,tr=IND.tr.valor/100;const mo=(1+(meta>.085?.005:Math.pow(1+meta*.7,1/12)-1))*(1+tr)-1;gross=P*Math.pow(1+mo,m);a=Math.pow(1+mo,12)-1}
   else{a=grossRate(r.idx,r.taxa);gross=P*Math.pow(1+a,y)}
   const gain=gross-P,ir=r.ir?Math.max(0,gain)*aliq(m):0,net=gross-ir;
-  const na=Math.pow(net/P,1/y)-1,real=(1+na)/(1+IND.ipca12m.valor/100)-1;
-  return {...r,a,gross,ir,net,gain:gain-ir,na,real};
+  return {...r,a,gross,ir,net,gain:gain-ir,na:Math.pow(net/P,1/y)-1};
 }
-function equiv(L,m){const cdi=IND.cdi.valor/100,y=m/12,target=Math.pow(1+L/100*cdi,y)-1,al=aliq(m);let lo=0,hi=400;for(let i=0;i<60;i++){const mid=(lo+hi)/2,g=(Math.pow(1+mid/100*cdi,y)-1)*(1-al);g<target?lo=mid:hi=mid}return hi}
+// % do CDI que um CDB precisa pagar para deixar o mesmo valor líquido no mesmo prazo
+function cdbEquiv(fator,m){const cdi=IND.cdi.valor/100,y=m/12,al=aliq(m);let lo=0,hi=1000;for(let i=0;i<70;i++){const mid=(lo+hi)/2,f=1+(Math.pow(1+mid/100*cdi,y)-1)*(1-al);f<fator?lo=mid:hi=mid}return hi}
 
-const NOMEIDX={CDI:'pós',PRE_FIXADO:'pré',IPCA:'IPCA+'};
-const prodDe=r=>(r.tipo==='RDB'?'RDB':r.tipo)+' '+NOMEIDX[r.idx];
-function pick(m){ // todos os produtos candidatos de cada banco; a escolha do melhor é feita no calc
-  const liq=$('liq').value,b=banda(m),todos=$('prod').value==='ALL';
-  const [tipo,idx]=todos?['ALL',null]:$('prod').value.split('|');
-  const tipos=todos?['CDB','RDB','LCI','LCA']:tipo==='CDB'?['CDB','RDB']:[tipo];
-  const grupos=[];
-  for(const inst of BANKS){
-    const c=[];
-    for(const p of inst.produtos){
-      if(!tipos.includes(p.tipo)||!NOMEIDX[p.indexador]||(!todos&&p.indexador!==idx)||p.vencimento!==b||!(p.tipica>0))continue;
-      if(liq&&p.resgate!==liq)continue;
-      c.push({nome:inst.marca,org:inst.organizacao,emissor:p.emissor,taxa:p.tipica,min:p.minima,max:p.maxima,idx:p.indexador,resgate:p.resgate,minimo:p.minimo,ir:p.tipo==='CDB'||p.tipo==='RDB',tipo:p.tipo,salto:p.salto});
-    }
-    if(c.length)grupos.push(c);
-  }
-  return {tipo,idx,b,grupos};
+const TIPOS={CDB:'CDB, tem IR',LCI:'LCI, sem IR',LCA:'LCA, sem IR'};
+const IDXS={CDI:'% do CDI',PRE_FIXADO:'Pré',IPCA:'IPCA+'};
+const PH={CDI:'ex.: 110',PRE_FIXADO:'ex.: 14,5',IPCA:'ex.: 7,2'};
+const SUF={CDI:'% do CDI',PRE_FIXADO:'% ao ano',IPCA:'% + IPCA'};
+const fmtTaxa=(v,idx)=>idx==='CDI'?(v*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% do CDI':idx==='IPCA'?'IPCA + '+pct(v):pct(v)+' ao ano';
+const decimal=v=>{const n=parseFloat(String(v).trim().replace(/\.(?=\d{3}\b)/g,'').replace(',','.'));return isFinite(n)?n:NaN};
+const LETRAS='ABCD';
+let OFS=[{tipo:'CDB',idx:'CDI'},{tipo:'LCA',idx:'CDI'}];
+
+function desenhaOfertas(){
+  $('ofertas').innerHTML=OFS.map((o,i)=>`<fieldset class="of" data-i="${i}"><legend>Oferta ${LETRAS[i]}${OFS.length>2?` <button type="button" data-rm="${i}" aria-label="Remover oferta ${LETRAS[i]}">remover</button>`:''}</legend>
+    <div class="seg" role="radiogroup" aria-label="Tipo da oferta ${LETRAS[i]}">${Object.entries(TIPOS).map(([k,n])=>`<label><input type="radio" name="t${i}" value="${k}" ${o.tipo===k?'checked':''}>${n}</label>`).join('')}</div>
+    <div class="seg" role="radiogroup" aria-label="Rentabilidade da oferta ${LETRAS[i]}" style="margin-top:6px">${Object.entries(IDXS).map(([k,n])=>`<label><input type="radio" name="x${i}" value="${k}" ${o.idx===k?'checked':''}>${n}</label>`).join('')}</div>
+    <div class="g3"><div><label for="tx${i}">Taxa (${SUF[o.idx]})</label><input id="tx${i}" type="text" inputmode="decimal" autocomplete="off" placeholder="${PH[o.idx]}" value="${esc(o.taxa??'')}"></div>
+    <div><label for="tt${i}">Limite (opcional)</label><input id="tt${i}" type="text" inputmode="numeric" autocomplete="off" placeholder="sem limite" value="${o.teto?milhar(o.teto):''}"></div></div>
+    <p class="regua" id="rg${i}"></p></fieldset>`).join('');
+  $('add').hidden=OFS.length>=4;
 }
-
-// ---------- checagens de qualidade: o que não passa sai do ranking e vai para "confirme antes" ----------
-const STOP=new Set(['BANCO','BCO','SA','S','A','DE','DO','DA','DOS','LTDA','INSTITUICAO','PAGAMENTO','PAGAMENTOS','SOCIEDADE','CREDITO','FINANCIAMENTO','INVESTIMENTO','MULTIPLO','BRASIL']);
-const chave=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w))[0]||'';
-const grupo=t=>t==='RDB'?'CDB':t;
+function leOfertas(){
+  OFS.forEach((o,i)=>{const f=document.querySelector(`.of[data-i="${i}"]`);if(!f)return;
+    o.tipo=f.querySelector(`input[name="t${i}"]:checked`)?.value||o.tipo;o.idx=f.querySelector(`input[name="x${i}"]:checked`)?.value||o.idx;
+    o.taxa=$('tx'+i).value;o.teto=num($('tt'+i).value)||0});
+}
 const mediana=a=>{a=[...a].sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
-function referencias(b){ // mediana do mercado e teto publicado pelo próprio emissor, por tipo|indexador
-  const vals={},emis={};
-  for(const i of BANKS){const org=chave(i.organizacao);for(const p of i.produtos){if(p.vencimento!==b||!(p.tipica>0))continue;
-    const k=grupo(p.tipo)+'|'+p.indexador;(vals[k]=vals[k]||[]).push(p.tipica);
-    if(org&&chave(p.emissor)===org){const ke=k+'|'+org;emis[ke]=Math.max(emis[ke]||0,p.maxima??p.tipica)}}}
-  const med={};for(const k in vals)if(vals[k].length>=5)med[k]=mediana(vals[k]);
-  return {med,emis};
+function regua(tipo,idx,m){ // mediana das taxas publicadas no Open Finance para o tipo, indexador e faixa de prazo
+  if(!DATA)return null;const b=banda(m),tipos=tipo==='CDB'?['CDB','RDB']:[tipo],v=[];
+  for(const i of DATA.instituicoes||[])for(const p of i.produtos)if(tipos.includes(p.tipo)&&p.indexador===idx&&p.vencimento===b&&p.tipica>0)v.push(p.tipica);
+  return v.length>=5?{med:mediana(v),n:v.length,b}:null;
 }
-function motivos(r,ref){
-  const out=[],k=grupo(r.tipo)+'|'+r.idx,md=ref.med[k];
-  if(alta(r))out.push('rende como um CDB de 130% do CDI ou mais: costuma ser promoção para novos clientes ou com limite de valor');
-  if(md!=null&&r.taxa>md*1.25)out.push(`bem acima da mediana do mercado para esse produto e prazo (${fmtTaxa(md,r.idx)})`);
-  const te=ref.emis[k+'|'+chave(r.emissor)];
-  if(te&&r.taxa>te*1.02&&chave(r.emissor)!==chave(r.org))out.push(`acima do que o próprio emissor publica (máximo de ${fmtTaxa(te,r.idx)})`);
-  if(r.salto)out.push(`a taxa mudou muito desde a coleta anterior (era ${fmtTaxa(r.salto.antes,r.idx)})`);
-  if(r.min!=null&&r.min===r.max&&md!=null&&r.taxa>md*1.1)out.push('o banco publicou uma única taxa, sem faixa: pode ser uma oferta pontual');
-  return out;
-}
+
 function calc(){
-  if(!DATA)return;
+  if(!IND.cdi)return;
+  leOfertas();
   const P=Math.max(1,num($('valor').value)),m=Math.max(1,Math.min(360,Math.round(+$('meses').value||1)));
   $('mesesO').textContent=m+(m===1?' mês':' meses');
-  const {tipo,idx,b,grupos}=pick(m);
-  const ref=referencias(b),res=[],susp=[];
-  for(const g of grupos){ // em cada banco: o melhor produto que passou nas checagens; o suspeito só aparece à parte se render mais
-    const xs=g.map(r=>{const x=sim(r,P,m);x.motivos=motivos(x,ref);return x}).sort((a,b)=>b.net-a.net);
-    const ok=xs.find(x=>!x.motivos.length),ruim=xs.find(x=>x.motivos.length);
-    if(ok)res.push(ok);if(ruim&&(!ok||ruim.net>ok.net))susp.push(ruim);
+  const poup=sim({nome:'Poupança',poup:true,ir:false},P,m);
+  const res=[];
+  OFS.forEach((o,i)=>{
+    const t=decimal(o.taxa),rg=regua(o.tipo,o.idx,m),el=$('rg'+i);
+    const ok=t>0&&(o.idx==='CDI'?t<=1000:t<=100);
+    if(el){
+      if(rg){const md=fmtTaxa(rg.med,o.idx);let cmp='';
+        if(ok){const d=t/100-rg.med,dd=o.idx==='CDI'?(Math.abs(d)*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+' pontos de CDI':(Math.abs(d)*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+' ponto(s) ao ano';
+          cmp=Math.abs(d)<1e-9?' Sua oferta está na mediana.':d>0?` Sua oferta está <span class="up">${dd} acima</span>.`:` Sua oferta está <span class="dn">${dd} abaixo</span>.`}
+        el.innerHTML=`Régua do mercado (${esc(BANDA[rg.b])}): mediana de <b>${esc(md)}</b> em ${rg.n} taxas publicadas.${cmp} ${!String(o.taxa||'').trim()?`<button type="button" data-med="${i}">usar a mediana</button>`:''}`}
+      else el.textContent=DATA?'Sem taxas suficientes no Open Finance para montar a régua desse tipo e prazo.':'';
+    }
+    if(!ok)return;
+    const r={nome:'Oferta '+LETRAS[i],k:LETRAS[i],tipo:o.tipo,idx:o.idx,taxa:t/100,ir:o.tipo==='CDB'};
+    let x;
+    if(o.teto&&o.teto<P){const a=sim(r,o.teto,m),b=sim({poup:true,ir:false},P-o.teto,m);x={...a,gross:a.gross+b.gross,net:a.net+b.net,gain:a.gain+b.gain,teto:o.teto,resto:P-o.teto}}
+    else x=sim(r,P,m);
+    x.eq=r.ir?null:cdbEquiv(sim(r,1,m).net,m);
+    res.push(x);
+  });
+  res.sort((a,b)=>b.net-a.net);
+  const best=res[0]||null,desc=r=>`${r.tipo} ${fmtTaxa(r.taxa,r.idx)}`,eqTxt=r=>r.eq.toLocaleString('pt-BR',{maximumFractionDigits:1});
+  if(!best)$('win').innerHTML='<span>Digite a taxa de pelo menos uma oferta para ver quanto ela deixa no seu bolso.</span>';
+  else{
+    const seg=res[1];
+    $('win').innerHTML=`<span>Em ${m} ${m===1?'mês':'meses'}, seus ${brl(P)} viram</span><strong>${brl(best.net)} na Oferta ${best.k}</strong><span>${esc(desc(best))}${best.ir?', já descontado o IR':', isenta de IR'}${best.eq?` (vale como um CDB de ${eqTxt(best)}% do CDI)`:''}.</span>`+
+      (seg?`<span class="vs">${brl(best.net-seg.net)} a mais que a Oferta ${seg.k}.</span>`:'')+
+      `<span class="vs">Na poupança seriam ${brl(poup.net)}.</span>`+(best.teto?`<span class="vs">Com o limite de ${brl(best.teto)}, os outros ${brl(best.resto)} foram calculados na poupança.</span>`:'');
   }
-  res.sort((a,b)=>b.net-a.net);susp.sort((a,b)=>b.net-a.net);
-  $('susp').hidden=!susp.length;$('suspN').textContent=susp.length;
-  $('suspRows').innerHTML=susp.map(r=>`<div class="sp"><div><b>${esc(r.nome)}</b> <small class="tp">${esc(prodDe(r))}</small> <span>${esc(fmtTaxa(r.taxa,r.idx))}${r.ir?'':' sem IR'} · daria ${brl(r.net)}</span></div><ul>${r.motivos.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`).join('');
-  const poup=IND.tr?.valor!=null&&IND.metaSelic?.valor!=null?sim({nome:'Poupança',poup:true,ir:false},P,m):null;
-  R=res;const best=res[0]||null;
-  const prodNome=$('prod').selectedOptions[0].textContent;
-  $('resTitle').textContent=best?`Quanto você teria em cada banco`:`Nenhum banco publicou ${prodNome} para esse prazo`;
-  $('resSub').textContent=tipo==='ALL'?`${brl(P)} por ${m} meses. Para cada banco, mostramos o investimento que deixa mais dinheiro no seu bolso, entre CDB, LCI e LCA. Pré e IPCA+ são comparados supondo que o CDI e a inflação de hoje continuem iguais até o fim.`:`${prodNome}, ${brl(P)} por ${m} meses. ${res.length} ${res.length===1?'banco publicou':'bancos publicaram'} taxa para esse prazo.${tipo==='CDB'?' IR de '+pct(aliq(m),1)+' sobre o lucro.':' Isento de IR para pessoa física.'}`;
-  $('win').innerHTML=best?`<span>Em ${m} ${m===1?'mês':'meses'}, seus ${brl(P)} viram</span><strong>${brl(best.net)} no ${esc(best.nome)}</strong><span>Lucro de ${brl(best.gain)}, já descontado o IR. ${esc(prodDe(best))} a ${esc(fmtTaxa(best.taxa,best.idx))}${best.ir?'':' (sem IR)'}.</span>${poup?`<span class="vs">Na poupança seriam ${brl(poup.net)}: ${brl(best.net-poup.net)} a menos.</span>`:''}${alta(best)?`<p class="alerta">${ALERTA}</p>`:''}`:`<span>Nenhum banco publicou taxa de ${esc(prodNome)} para ${esc(BANDA[b])}${$('liq').value?' com essa liquidez':''}. Tente outro prazo ou investimento.</span>`;
-  const all=poup?[...res,poup]:res,max=Math.max(...all.map(r=>r.gross),P);
-  $('rows').innerHTML=all.length?all.sort((a,b)=>b.net-a.net).map(r=>`<div class="row ${r===best?'win':''}">
-   <div class="nm">${esc(r.nome)}${r.poup?'':`<small class="tp">${esc(prodDe(r))}</small>`}<small>${r.poup?'referência, '+pct(r.na)+' a.a.':esc(fmtTaxa(r.taxa,r.idx))+' típica'}</small>${r.poup?'':`<small class="rng">publicado: ${esc(fmtTaxa(r.min,r.idx))} a ${esc(fmtTaxa(r.max,r.idx))}</small><small class="liq rng">${esc([r.emissor?'emissor: '+r.emissor:'',LIQ[r.resgate]||''].filter(Boolean).join(' · '))}</small>${alta(r)?'<small class="alerta" title="'+esc(ALERTA)+'">Atenção: rende como CDB de 130% do CDI ou mais, pode ser promoção</small>':''}`}</div>
-   <div class="bar" role="img" aria-label="${esc(r.nome)}: aplicado ${brl(P)}, ganho líquido ${brl(r.gain)}, IR ${brl(r.ir)}">
+  $('resSub').textContent=`${brl(P)} por ${m} meses, com o CDI de hoje (${IND.cdi.valor.toLocaleString('pt-BR')}% ao ano) mantido até o fim${res.some(r=>r.idx==='IPCA')?' e a inflação dos últimos 12 meses':''}. No CDB, o IR nesse prazo é de ${pct(aliq(m),1)} sobre o lucro.`;
+  const all=[...res,poup],max=Math.max(...all.map(r=>r.gross),P);
+  $('rows').innerHTML=all.map(r=>`<div class="row ${r===best?'win':''}">
+   <div class="nm">${esc(r.nome)}<small>${r.poup?'referência, '+pct(r.na)+' ao ano':esc(desc(r))+(r.ir?' · tem IR':' · sem IR')}</small>${r.eq?`<small class="rng">vale como CDB de ${eqTxt(r)}% do CDI</small>`:''}${r.teto?`<small class="rng">limite de ${brl(r.teto)}, o resto na poupança</small>`:''}</div>
+   <div class="bar" role="img" aria-label="${esc(r.nome)}: investido ${brl(P)}, lucro líquido ${brl(r.gain)}, IR ${brl(r.ir)}">
     <i class="p" style="width:${P/max*100}%"></i><i class="g" style="width:${Math.max(0,r.gain)/max*100}%"></i><i class="t" style="width:${r.ir/max*100}%"></i></div>
-   <div class="v">${brl(r.net)}<small>ganho ${brl(r.gain)}</small></div></div>`).join(''):'<p class="empty">Sem dados para essa combinação.</p>';
-  const Ls=$('eqL').value.trim(),L=+Ls;
-  if(Ls===''||!(L>0)){$('eqOut').textContent='—';$('eqNote').textContent='Digite quanto a LCI ou LCA oferecida paga.'}
-  else{const e=equiv(L,m);$('eqOut').textContent=e.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do CDI';$('eqNote').textContent=`Para ${m} meses, com IR de ${pct(aliq(m),1)} sobre o lucro. Abaixo disso, a LCI/LCA de ${L.toLocaleString('pt-BR')}% do CDI rende mais.`}
-  const cols=res.slice(0,5);if(poup)cols.push(poup);
-  if(scene3d)scene3d.update(cols,best);
+   <div class="v">${brl(r.net)}<small>lucro ${brl(r.gain)}${r.ir?' · IR '+brl(r.ir):''}</small></div></div>`).join('');
+  if(scene3d)scene3d.update([...res,poup],best);
 }
 
 function render(){
-  const d=new Date(DATA.geradoEm);
+  const d=new Date(DATA?.geradoEm||Date.now());
   const idade=(Date.now()-d)/864e5;
   if(idade>3)$('upd').classList.add('alerta');
-  $('upd').textContent=(idade>3?'Atenção: dados com mais de 3 dias. ':'')+`Taxas do Open Finance e do Banco Central atualizadas em ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.`;
+  $('upd').textContent=(idade>3?'Atenção: dados com mais de 3 dias. ':'')+`CDI, IPCA e régua do mercado atualizados em ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.`;
   const I=[['cdi','CDI','% a.a.'],['selicOver','Selic over','% a.a.'],['metaSelic','Meta Selic','% a.a.'],['ipca12m','IPCA 12 meses','%'],['tr','TR do mês','%']];
   $('ind').innerHTML=I.map(([k,n,u])=>{const x=IND[k];return `<div><span>${n}</span><b>${x?.valor!=null?esc(x.valor.toLocaleString('pt-BR',{maximumFractionDigits:4}))+u:'sem dado'}</b><span>${x?.data?'referência '+esc(x.data):esc(x?.erro||'')} · SGS ${x?.serie??''}</span></div>`}).join('');
-  $('cob').textContent=`Nesta atualização, ${DATA.endpointsEncontrados} instituições estavam cadastradas no diretório com dados de renda fixa bancária e ${BANKS.length} responderam com taxas para pessoa física. ${DATA.erros.length?DATA.erros.length+' não responderam ou não tinham dados.':''}`;
-  // sugestão da equivalência: maior LCA/LCI pós típica publicada para o prazo atual
-  if(!$('eqL').value){const m=+$('meses').value||24,b=banda(m);let top=null;for(const i of BANKS)for(const p of i.produtos)if((p.tipo==='LCA'||p.tipo==='LCI')&&p.indexador==='CDI'&&p.vencimento===b&&p.tipica<1.3&&(!top||p.tipica>top.p.tipica))top={p,n:i.marca};
-    if(top){$('eqL').value=+(top.p.tipica*100).toFixed(1);$('eqSrc').textContent=`Começa com a maior taxa típica de ${top.p.tipo} publicada no Open Finance: ${top.n}.`}}
+  $('cob').textContent=`A régua do mercado usa as taxas de ${(DATA.instituicoes||[]).length} instituições que responderam no Open Finance nesta atualização.`;
   calc();
 }
 
-fetch('dados/taxas.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
-  DATA=j;IND=j.indicadores||{};
-  const byName=new Map();
-  for(const i of j.instituicoes||[]){const k=i.marca.trim();if(!byName.has(k))byName.set(k,{marca:k,organizacao:i.organizacao,produtos:[]});byName.get(k).produtos.push(...i.produtos)}
-  BANKS=[...byName.values()];
-  render();
-}).catch(()=>{$('win').textContent='Não foi possível carregar as taxas agora. Tente de novo em alguns minutos.'});
+desenhaOfertas();
+fetch('dados/taxas.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{DATA=j;IND=j.indicadores||{};render()})
+  .catch(()=>{$('win').textContent='Não foi possível carregar o CDI e o IPCA agora. Tente de novo em alguns minutos.'});
 
 let t;const later=()=>{clearTimeout(t);t=setTimeout(calc,150)};
 document.addEventListener('input',e=>{
-  if(e.target.id==='valor'){const el=e.target,dig=el.value.slice(0,el.selectionStart).replace(/\D/g,'').length;el.value=milhar(el.value);let i=0,c=0;while(i<el.value.length&&c<dig){if(/\d/.test(el.value[i]))c++;i++}try{el.setSelectionRange(i,i)}catch(_){}}
-  if(e.target.id==='valorR')$('valor').value=milhar(e.target.value);
-  if(e.target.id==='valor')$('valorR').value=Math.round(num($('valor').value)/10000)*10000;
-  if(e.target.id==='valor'||e.target.id==='valorR')$('valorO').textContent='R$ '+num($('valor').value).toLocaleString('pt-BR');
-  if(e.target.id==='mesesR')$('meses').value=e.target.value;
-  if(e.target.id==='meses')$('mesesR').value=Math.min(120,+e.target.value||1);
-  later();
+  const id=e.target.id||'';
+  if(id==='valor'||/^tt\d$/.test(id)){const el=e.target,dig=el.value.slice(0,el.selectionStart).replace(/\D/g,'').length;el.value=milhar(el.value);let i=0,c=0;while(i<el.value.length&&c<dig){if(/\d/.test(el.value[i]))c++;i++}try{el.setSelectionRange(i,i)}catch(_){}}
+  if(id==='valorR')$('valor').value=milhar(e.target.value);
+  if(id==='valor')$('valorR').value=Math.round(num($('valor').value)/10000)*10000;
+  if(id==='valor'||id==='valorR')$('valorO').textContent='R$ '+num($('valor').value).toLocaleString('pt-BR');
+  if(id==='mesesR')$('meses').value=e.target.value;
+  if(id==='meses')$('mesesR').value=Math.min(120,+e.target.value||1);
+  if(e.target.type!=='radio')later();
 });
-document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')calc()});
+document.addEventListener('change',e=>{if(e.target.type==='radio'&&e.target.closest('.of')){leOfertas();const i=+e.target.closest('.of').dataset.i;if(e.target.name.startsWith('x'))OFS[i].taxa='';desenhaOfertas();calc()}});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='add'){leOfertas();OFS.push({tipo:'LCI',idx:'CDI'});desenhaOfertas();calc();$('tx'+(OFS.length-1)).focus()}
+  if(b.dataset.rm!=null){leOfertas();OFS.splice(+b.dataset.rm,1);desenhaOfertas();calc()}
+  if(b.dataset.med!=null){leOfertas();const i=+b.dataset.med,o=OFS[i],m=Math.max(1,Math.round(+$('meses').value||1)),rg=regua(o.tipo,o.idx,m);if(rg){o.taxa=(Math.round(rg.med*10000)/100).toLocaleString('pt-BR');desenhaOfertas();calc()}}
+});
 $('f').addEventListener('submit',e=>e.preventDefault());
+
 
 /* ---------- cena 3D ---------- */
 function init3d(){
