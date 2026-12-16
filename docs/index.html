@@ -284,6 +284,9 @@ const LIQ={DIARIA:'liquidez diária',DATA_VENCIMENTO:'resgate no vencimento',DIA
 const fmtTaxa=(v,idx)=>idx==='CDI'?(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do CDI':idx==='IPCA'?'IPCA + '+pct(v):pct(v)+' a.a.';
 
 let DATA=null,IND={},BANKS=[],R=[],scene3d=null;
+// o GitHub Pages guarda a página em cache por até 10 min; se houver versão nova, recarrega sozinho
+const VERSAO='1797384506';
+fetch('versao.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(v&&v!==VERSAO&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{});
 let saved={};try{saved=JSON.parse(localStorage.getItem('rx-of1')||'{}')}catch(e){}
 for(const k of ['meses','prod','liq','eqL'])if(saved[k]!=null)$(k).value=saved[k];
 if(saved.valor2!=null)$('valor').value=milhar(saved.valor2);
@@ -408,7 +411,7 @@ function init3d(){
   const COIN=.34,STEP=.16*COIN*1.02,MAXC=20;
   const ld=new THREE.GLTFLoader();
   let got=0;const TOT=1540000;
-  const load=u=>fetch(u).then(async r=>{const rd=r.body.getReader(),ch=[];for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('ld').textContent=`Carregando cena 3D… ${Math.min(99,Math.round(got/TOT*100))}%`}return new TextDecoder().decode(await new Blob(ch).arrayBuffer())}).then(t=>new Promise((ok,no)=>ld.parse(t,'',ok,no)));
+  const load=u=>fetch(u+'?v='+VERSAO).then(async r=>{const rd=r.body.getReader(),ch=[];for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('ld').textContent=`Carregando cena 3D… ${Math.min(99,Math.round(got/TOT*100))}%`}return new TextDecoder().decode(await new Blob(ch).arrayBuffer())}).then(t=>new Promise((ok,no)=>ld.parse(t,'',ok,no)));
   Promise.all([load('palco.json'),load('moeda.json'),load('coroa.json')]).then(([pal,moe,cor])=>{
     $('ld').textContent='';
     const st=pal.scene;st.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;
