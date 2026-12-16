@@ -11,7 +11,7 @@ def mat(name, hexc, metal, rough):
     b.inputs["Metallic"].default_value = metal; b.inputs["Roughness"].default_value = rough
     return m
 ouro = mat("CoroaOuro", "c9a24a", 1.0, 0.36)      # ouro escovado
-escuro = mat("CoroaOuroVelho", "6e5424", 1.0, 0.55) # fundo das faixas, ouro envelhecido
+escuro = mat("CoroaOuroFosco", "b08a3c", 1.0, 0.55) # fundo das faixas, ouro envelhecido
 parts = []
 N = 96
 def tri(f): return 1 - abs(2*(f % 1.0) - 1)           # onda triangular: pontas retas e afiadas
@@ -31,14 +31,13 @@ def faixa(name, R, base, topf, th, m, bev=0.012):
     for md in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=md.name)
     o.data.materials.append(m); parts.append(o); return o
 P = 6
-# camada de trás: pontas altas alternando alturas
-faixa("Interna", 1.0, lambda a:0.0, lambda a: 0.62 + 0.6*tri(a/(2*math.pi/P)+0.5), 0.035, ouro)
-# camada da frente: pontas mais baixas, defasadas, com filetes
-FT = lambda a: 0.5 + 0.3*tri(a/(2*math.pi/P))
-faixa("Frente", 1.07, lambda a:0.02, FT, 0.05, escuro)
-faixa("FileteTopo", 1.105, lambda a: FT(a)-0.075, lambda a: FT(a)+0.005, 0.03, ouro, 0.008)
-faixa("FileteTopo2", 1.105, lambda a: FT(a)-0.13, lambda a: FT(a)-0.105, 0.025, ouro, 0.006)
-faixa("FileteBase", 1.105, lambda a:0.0, lambda a:0.07, 0.03, ouro, 0.008)
+# peça única: casco com pontas afiadas e molduras em relevo seguindo o zigue-zague
+TOP = lambda a: 0.55 + 0.72*tri(a/(2*math.pi/P))
+faixa("Casco", 1.0, lambda a:0.0, TOP, 0.05, ouro)
+faixa("Borda", 1.03, lambda a: TOP(a)-0.05, lambda a: TOP(a)+0.002, 0.025, ouro, 0.008)
+faixa("Moldura", 1.03, lambda a: TOP(a)-0.40, lambda a: TOP(a)-0.31, 0.03, ouro, 0.01)
+faixa("Moldura2", 1.03, lambda a: TOP(a)-0.47, lambda a: TOP(a)-0.44, 0.02, ouro, 0.006)
+faixa("Base", 1.03, lambda a:0.0, lambda a:0.08, 0.035, ouro, 0.01)
 # medalhões com o símbolo da Thrive
 shapes = json.load(open(logo_json))
 def logo(scale, depth):
@@ -49,7 +48,7 @@ def logo(scale, depth):
         sp.use_cyclic_u=True
     o=bpy.data.objects.new("Simbolo",cu); bpy.context.collection.objects.link(o); return o
 for k in range(P):
-    a = 2*math.pi*(k+0.5)/P; R0 = 1.11; zc = 0.32
+    a = 2*math.pi*(k+0.5)/P; R0 = 1.045; zc = 0.42
     objs=[]
     bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.19, depth=0.03, location=(0,0,0)); objs.append(bpy.context.object); objs[-1].data.materials.append(escuro)
     bpy.ops.mesh.primitive_torus_add(major_radius=0.19, minor_radius=0.02, major_segments=40, minor_segments=6, location=(0,0,0.012)); objs.append(bpy.context.object); objs[-1].data.materials.append(ouro)

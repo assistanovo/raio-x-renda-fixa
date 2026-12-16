@@ -36,11 +36,18 @@ nav .links a:hover{color:var(--ink)}
 #hero{position:relative;min-height:min(92vh,880px);display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:24px;align-items:center;background:radial-gradient(120% 90% at 70% 40%,#0f3a26 0%,#04110b 62%)}
 #stage{position:absolute;inset:0;width:100%;height:100%;display:block}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#gyro{position:absolute;z-index:3;left:50%;transform:translateX(-50%);white-space:nowrap;top:calc(min(56vh,440px) - 54px);display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #2c5e41;background:rgba(4,17,11,.82);color:var(--ink);font:700 14px Manrope,Inter,sans-serif;cursor:pointer}
-#gyro[hidden]{display:none}
-#gyro.on{background:var(--green);color:#06210f;border-color:var(--green)}
 .lb{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;font-family:Manrope;transition:opacity .4s}
-.lb b{display:block;font-size:14px;font-weight:800;color:var(--ink)}
+.lb b{display:block;font-size:14px;font-weight:800;color:var(--ink);max-width:130px;overflow:hidden;text-overflow:ellipsis;margin:0 auto}
+.lb{padding:3px 8px;border-radius:10px;background:rgba(4,17,11,.55)}
+.lb .rk{display:none}
+#labels.mini .lb{padding:0;background:none}
+#labels.mini .lb b,#labels.mini .lb span,#labels.mini .lb.win::after{display:none}
+#labels.mini .lb .rk{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(4,17,11,.85);border:1px solid #2c5e41;color:var(--ink);font:800 12px Manrope,Inter,sans-serif;font-style:normal}
+#labels.mini .lb.win .rk{background:var(--gold);color:#2a1d00;border-color:var(--gold)}
+#legenda{display:none}
+@media(max-width:640px){#legenda{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;position:absolute;z-index:2;left:10px;right:10px;top:12px;pointer-events:none}
+ #legenda span{padding:3px 8px;border-radius:99px;background:rgba(4,17,11,.8);border:1px solid #2c5e41;font:600 11px Inter,sans-serif;color:var(--mute);white-space:nowrap}
+ #legenda span b{color:var(--ink);font-weight:800}#legenda span.win{border-color:var(--gold)}#legenda span.win b{color:var(--gold)}}
 .lb span{display:block;font-size:13px;color:var(--mute)}
 .lb.win b{color:var(--gold)}
 .lb.win::after{content:"melhor no bolso";display:inline-block;margin-top:4px;padding:2px 8px;border-radius:99px;background:var(--gold);color:#2a1d00;font-size:12px;font-weight:800}
@@ -155,7 +162,7 @@ select:focus{border-color:var(--green);outline:none}
 <section id="hero" class="band">
   <canvas id="stage" aria-label="Pilhas de moedas 3D mostrando quanto cada banco deixa no bolso"></canvas>
   <div id="labels" aria-hidden="true"></div>
-  <button type="button" id="gyro" hidden aria-pressed="false">📱 Mover com o celular</button>
+  <div id="legenda" aria-hidden="true"></div>
   <form class="panel" id="f" autocomplete="off">
     <h1>Comparador de Renda Fixa</h1>
     <p class="lede">Escolha o investimento. A gente compara todos os bancos que publicam taxas no Open Finance e empilha o que fica com você depois do imposto.</p>
@@ -163,6 +170,7 @@ select:focus{border-color:var(--green);outline:none}
       <div><label for="valor">Valor aplicado (R$)</label><input id="valor" type="text" inputmode="numeric" value="10.000"></div>
       <div><label for="meses">Prazo (meses)</label><input id="meses" type="number" inputmode="numeric" min="1" max="360" value="24"></div>
     </div>
+    <div class="range"><label for="valorR">Arraste o valor <output id="valorO">R$ 10.000</output></label><input id="valorR" type="range" min="10000" max="1000000" step="10000" value="10000"></div>
     <div class="range"><label for="mesesR">Arraste o prazo <output id="mesesO">24 meses</output></label><input id="mesesR" type="range" min="1" max="120" value="24"></div>
     <div class="grid2" style="margin-top:8px">
       <div><label for="prod">Investimento</label><select id="prod">
@@ -280,6 +288,7 @@ let saved={};try{saved=JSON.parse(localStorage.getItem('rx-of1')||'{}')}catch(e)
 for(const k of ['meses','prod','liq','eqL'])if(saved[k]!=null)$(k).value=saved[k];
 if(saved.valor2!=null)$('valor').value=milhar(saved.valor2);
 $('mesesR').value=Math.min(120,+$('meses').value||24);
+$('valorR').value=Math.round(num($('valor').value)/10000)*10000;$('valorO').textContent='R$ '+num($('valor').value).toLocaleString('pt-BR');
 
 function grossRate(idx,t){const cdi=IND.cdi?.valor/100,ipca=IND.ipca12m?.valor/100;return idx==='CDI'?t*cdi:idx==='IPCA'?(1+t)*(1+ipca)-1:t}
 const ALERTA='Acima de 130% do CDI: pode ser uma promoção momentânea ou só para novos clientes, com limite de valor. Confirme as condições com a instituição.';
@@ -332,7 +341,7 @@ function calc(){
   if(Ls===''||!(L>0)){$('eqOut').textContent='—';$('eqNote').textContent='Digite quanto a LCI ou LCA oferecida paga.'}
   else{const e=equiv(L,m);$('eqOut').textContent=e.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do CDI';$('eqNote').textContent=`Para ${m} meses, com IR de ${pct(aliq(m),1)} sobre o lucro. Abaixo disso, a LCI/LCA de ${L.toLocaleString('pt-BR')}% do CDI rende mais.`}
   try{localStorage.setItem('rx-of1',JSON.stringify({valor2:num($('valor').value),meses:$('meses').value,prod:$('prod').value,liq:$('liq').value,eqL:$('eqL').value}))}catch(e){}
-  const cols=res.slice(0,7);if(poup)cols.push(poup);
+  const cols=res.slice(0,5);if(poup)cols.push(poup);
   if(scene3d)scene3d.update(cols,best);
 }
 
@@ -361,6 +370,9 @@ fetch('dados/taxas.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.
 let t;const later=()=>{clearTimeout(t);t=setTimeout(calc,150)};
 document.addEventListener('input',e=>{
   if(e.target.id==='valor'){const el=e.target,dig=el.value.slice(0,el.selectionStart).replace(/\D/g,'').length;el.value=milhar(el.value);let i=0,c=0;while(i<el.value.length&&c<dig){if(/\d/.test(el.value[i]))c++;i++}try{el.setSelectionRange(i,i)}catch(_){}}
+  if(e.target.id==='valorR')$('valor').value=milhar(e.target.value);
+  if(e.target.id==='valor')$('valorR').value=Math.round(num($('valor').value)/10000)*10000;
+  if(e.target.id==='valor'||e.target.id==='valorR')$('valorO').textContent='R$ '+num($('valor').value).toLocaleString('pt-BR');
   if(e.target.id==='mesesR')$('meses').value=e.target.value;
   if(e.target.id==='meses')$('mesesR').value=Math.min(120,+e.target.value||1);
   later();
@@ -393,7 +405,7 @@ function init3d(){
   const dust=new THREE.Points(pg,new THREE.PointsMaterial({color:0xcfeebb,size:.05,transparent:true,opacity:.7,depthWrite:false}));sc.add(dust);
 
   const S={cols:[],coinParts:null,scanner:null,sprout:null,top:.87,t0:0,scanY:1.2,scanT:-1,win:null};
-  const COIN=.34,STEP=.16*COIN*1.02,MAXC=34;
+  const COIN=.34,STEP=.16*COIN*1.02,MAXC=20;
   const ld=new THREE.GLTFLoader();
   let got=0;const TOT=1540000;
   const load=u=>fetch(u).then(async r=>{const rd=r.body.getReader(),ch=[];for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('ld').textContent=`Carregando cena 3D… ${Math.min(99,Math.round(got/TOT*100))}%`}return new TextDecoder().decode(await new Blob(ch).arrayBuffer())}).then(t=>new Promise((ok,no)=>ld.parse(t,'',ok,no)));
@@ -419,7 +431,9 @@ function init3d(){
     const el=document.createElement('div');el.className='lb';labels.appendChild(el);
     return {g,meshes,el,n:0,target:0,coins:[],x:0,z:0};
   }
+  const curto=n=>{const m=/\(([^)]+)\)/.exec(n);if(m)return m[1];return n.replace(/^Banco\s+/i,'').replace(/\s+(S\.?\s?A\.?|S\/A|Ltda\.?)$/i,'').trim()||n};
   function update(res,best){
+    const ord=[...res].sort((a,b)=>b.gain-a.gain),rank=r=>ord.indexOf(r);
     while(S.cols.length<res.length)S.cols.push(makeCol());
     const max=Math.max(...res.map(r=>r.gain),1),n=res.length,now=performance.now()/1000;
     S.cols.forEach((c,i)=>{
@@ -433,10 +447,11 @@ function init3d(){
       for(let k=c.coins.length;k<tgt;k++)c.coins.push({born:now+(RM?-9:Math.max(0,k-c.n)*.07+i*.12),die:0,spin:Math.random()*6.28,wob:Math.random()*.05,turns:1+Math.floor(Math.random()*3),drift:(Math.random()-.5)*.6});
       c.coins.forEach((cn,k)=>{cn.die=k>=tgt?(cn.die||now):0});
       c.target=tgt;c.n=tgt;
-      c.el.style.opacity=(r===best||r.poup||(W>=640&&i<3))?1:0;c.el.classList.toggle('win',r===best);
-      c.el.innerHTML=`<b></b><span></span>`;c.el.firstChild.textContent=r.nome;c.el.lastChild.textContent='+'+brl(r.gain);
+      c.el.style.opacity=1;c.el.classList.toggle('win',r===best);
+      c.el.innerHTML=`<i class=\"rk\"></i><b></b><span></span>`;c.el.firstChild.textContent=(rank(r)+1)+'º';c.el.children[1].textContent=curto(r.nome);c.lnome=curto(r.nome);c.el.title=r.nome;c.el.lastChild.textContent='+'+brl(r.gain);
       c.r=r;
     });
+    const lg=$('legenda');lg.innerHTML='';S.cols.filter(c=>c.target&&c.r).sort((a,b)=>b.r.gain-a.r.gain).forEach(c=>{const e=document.createElement('span');if(c.r===best)e.className='win';e.innerHTML='<b></b> ';e.firstChild.textContent=(rank(c.r)+1)+'º '+c.lnome;e.append('+'+brl(c.r.gain));lg.appendChild(e)});
     S.win=best?S.cols[res.indexOf(best)]:null;S.scanT=RM?-1:now;S.sproutT=now;
   }
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),sv=new THREE.Vector3();
@@ -446,21 +461,19 @@ function init3d(){
   // giroscópio: inclinar o celular move a câmera (dá para olhar as pilhas de baixo)
   let gx=0,gy=0,gxS=0,gyS=0,b0=null,g0=0;
   const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
-  function onOri(ev){if(ev.beta==null)return;if(b0===null){b0=ev.beta;g0=ev.gamma||0}
+  function onOri(ev){if(ev.beta==null)return;if(b0===null){b0=ev.beta;g0=ev.gamma||0}else{b0+=(ev.beta-b0)*.0006;g0+=((ev.gamma||0)-g0)*.0006}
     gy=cl((ev.beta-b0)/30,-.35,1);gx=cl(((ev.gamma||0)-g0)/30,-1,1)}
-  const gb=$('gyro');
-  if(gb&&'DeviceOrientationEvent' in window&&matchMedia('(pointer:coarse)').matches){
-    gb.hidden=false;
-    gb.addEventListener('click',async()=>{
-      if(gb.classList.contains('on')){removeEventListener('deviceorientation',onOri);gb.classList.remove('on');gb.setAttribute('aria-pressed','false');gb.textContent='📱 Mover com o celular';gx=gy=0;b0=null;return}
-      try{if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')return}catch(e){return}
-      b0=null;addEventListener('deviceorientation',onOri);gb.classList.add('on');gb.setAttribute('aria-pressed','true');gb.textContent='📱 Incline para olhar · toque p/ parar';
-    });
+  if('DeviceOrientationEvent' in window&&matchMedia('(pointer:coarse)').matches){
+    const liga=()=>addEventListener('deviceorientation',onOri);
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){ // iPhone: só pode pedir depois de um toque
+      const pede=()=>{DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')liga()}).catch(()=>{})};
+      document.addEventListener('touchend',pede,{once:true});
+    }else liga();
   }
   new IntersectionObserver(es=>{vis=es[0].isIntersecting}).observe(hero);
   function resize(){
     const b=cv.getBoundingClientRect();W=b.width;H=b.height;ren.setSize(W,H,false);cam.aspect=W/H;
-    const narrow=W<900;cam.fov=narrow?42:32;
+    const narrow=W<900;cam.fov=narrow?42:32;labels.classList.toggle('mini',W<640);
     if(narrow)cam.clearViewOffset();else{const pr=$('f').getBoundingClientRect();cam.setViewOffset(W,H,-(pr.right-b.left)/2+20,0,W,H)}
     cam.updateProjectionMatrix();
   }
@@ -493,10 +506,15 @@ function init3d(){
       c.meshes.forEach(im=>{im.count=cnt;im.instanceMatrix.needsUpdate=true});
       // rótulo
       if(c.target){
-        v.set(c.x,S.top+c.target*STEP+.35+(c===S.win?.9:0),c.z);root.localToWorld(v);v.project(cam);
-        c.el.style.left=((v.x+1)/2*W)+'px';c.el.style.top=((1-v.y)/2*H)+'px';
+        v.set(c.x,S.top+c.target*STEP+.3+(c===S.win?.8:0),c.z);root.localToWorld(v);v.project(cam);
+        c.lx=(v.x+1)/2*W;c.ly=(1-v.y)/2*H;
       }
     });
+    // rótulos: quem rende mais nunca fica abaixo de quem rende menos, e nenhum cobre outro
+    {const L=S.cols.filter(c=>c.target&&c.r).sort((a,b)=>b.r.gain-a.r.gain),put=[];let prev=-1e9;
+     L.forEach(c=>{const w=c.el.offsetWidth+8,h=c.el.offsetHeight+4;let y=Math.max(c.ly,prev);
+      for(let moved=true,g=0;moved&&g<20;g++){moved=false;for(const o of put){if(Math.abs(o.x-c.lx)<(o.w+w)/2&&y>o.y-o.h&&y-h<o.y){y=o.y+h;moved=true}}}
+      put.push({x:c.lx,y,w,h});prev=y;c.el.style.left=c.lx+'px';c.el.style.top=y+'px'})}
     // scanner varre as pilhas a cada recálculo, depois flutua
     if(S.scanner){
       const st=S.scanT>0?(now-S.scanT)/1.6:2;
