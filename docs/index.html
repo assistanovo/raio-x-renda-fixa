@@ -36,6 +36,9 @@ nav .links a:hover{color:var(--ink)}
 #hero{position:relative;min-height:min(92vh,880px);display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:24px;align-items:center;background:radial-gradient(120% 90% at 70% 40%,#0f3a26 0%,#04110b 62%)}
 #stage{position:absolute;inset:0;width:100%;height:100%;display:block}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#gyro{position:absolute;z-index:3;left:50%;transform:translateX(-50%);white-space:nowrap;top:calc(min(56vh,440px) - 54px);display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #2c5e41;background:rgba(4,17,11,.82);color:var(--ink);font:700 14px Manrope,Inter,sans-serif;cursor:pointer}
+#gyro[hidden]{display:none}
+#gyro.on{background:var(--green);color:#06210f;border-color:var(--green)}
 .lb{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;font-family:Manrope;transition:opacity .4s}
 .lb b{display:block;font-size:14px;font-weight:800;color:var(--ink)}
 .lb span{display:block;font-size:13px;color:var(--mute)}
@@ -152,6 +155,7 @@ select:focus{border-color:var(--green);outline:none}
 <section id="hero" class="band">
   <canvas id="stage" aria-label="Pilhas de moedas 3D mostrando quanto cada banco deixa no bolso"></canvas>
   <div id="labels" aria-hidden="true"></div>
+  <button type="button" id="gyro" hidden aria-pressed="false">📱 Mover com o celular</button>
   <form class="panel" id="f" autocomplete="off">
     <h1>Comparador de Renda Fixa</h1>
     <p class="lede">Escolha o investimento. A gente compara todos os bancos que publicam taxas no Open Finance e empilha o que fica com você depois do imposto.</p>
@@ -438,7 +442,21 @@ function init3d(){
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),sv=new THREE.Vector3();
   const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3),bounce=t=>{t=Math.min(1,Math.max(0,t));const n1=7.5625,d1=2.75;return t<1/d1?n1*t*t:t<2/d1?n1*(t-=1.5/d1)*t+.75:t<2.5/d1?n1*(t-=2.25/d1)*t+.9375:n1*(t-=2.625/d1)*t+.984375};
   let px=0,py=0,W=1,H=1,vis=true;
-  hero.addEventListener('pointermove',ev=>{const b=hero.getBoundingClientRect();px=(ev.clientX-b.left)/b.width-.5;py=(ev.clientY-b.top)/b.height-.5});
+  hero.addEventListener('pointermove',ev=>{if(ev.pointerType==='touch')return;const b=hero.getBoundingClientRect();px=(ev.clientX-b.left)/b.width-.5;py=(ev.clientY-b.top)/b.height-.5});
+  // giroscópio: inclinar o celular move a câmera (dá para olhar as pilhas de baixo)
+  let gx=0,gy=0,gxS=0,gyS=0,b0=null,g0=0;
+  const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+  function onOri(ev){if(ev.beta==null)return;if(b0===null){b0=ev.beta;g0=ev.gamma||0}
+    gy=cl((ev.beta-b0)/30,-.35,1);gx=cl(((ev.gamma||0)-g0)/30,-1,1)}
+  const gb=$('gyro');
+  if(gb&&'DeviceOrientationEvent' in window&&matchMedia('(pointer:coarse)').matches){
+    gb.hidden=false;
+    gb.addEventListener('click',async()=>{
+      if(gb.classList.contains('on')){removeEventListener('deviceorientation',onOri);gb.classList.remove('on');gb.setAttribute('aria-pressed','false');gb.textContent='📱 Mover com o celular';gx=gy=0;b0=null;return}
+      try{if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')return}catch(e){return}
+      b0=null;addEventListener('deviceorientation',onOri);gb.classList.add('on');gb.setAttribute('aria-pressed','true');gb.textContent='📱 Incline para olhar · toque p/ parar';
+    });
+  }
   new IntersectionObserver(es=>{vis=es[0].isIntersecting}).observe(hero);
   function resize(){
     const b=cv.getBoundingClientRect();W=b.width;H=b.height;ren.setSize(W,H,false);cam.aspect=W/H;
@@ -451,9 +469,10 @@ function init3d(){
     requestAnimationFrame(frame);
     if(!vis)return;
     const now=performance.now()/1000;
-    const narrow=W<900,orb=RM?0:Math.sin(now*.15)*.2+px*.35;
+    gxS+=(gx-gxS)*.08;gyS+=(gy-gyS)*.08;
+    const narrow=W<900,orb=(RM?0:Math.sin(now*.15)*.2)+px*.35+gxS*.8;
     const R0=narrow?(W<520?10.5:12):13;
-    cam.position.set(Math.sin(orb)*R0,5.4-py*1.5,Math.cos(orb)*R0);
+    cam.position.set(Math.sin(orb)*R0,5.4-py*1.5-gyS*4.3,Math.cos(orb)*R0);
     cam.lookAt(0,narrow?2:1.7,0);
     if(!RM){dust.rotation.y=now*.02;const a=pg.attributes.position;for(let i=0;i<N;i++){a.array[i*3+1]+=.004;if(a.array[i*3+1]>7)a.array[i*3+1]=0}a.needsUpdate=true}
     // colunas
