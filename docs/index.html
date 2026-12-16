@@ -96,6 +96,11 @@ input[type=range]{width:100%;accent-color:var(--green);height:32px}
 
 /* results */
 .rows{display:grid;gap:14px;margin-top:24px}
+.susp{margin-top:26px;padding:16px 18px;border-radius:14px;border:1px solid #8a6a1f;background:rgba(242,193,78,.07)}
+.susp summary{cursor:pointer;color:var(--mute)}.susp summary b{color:var(--gold)}
+.susp .sp{padding:12px 0;border-top:1px solid var(--line)}.susp .sp:first-of-type{margin-top:12px}
+.susp .sp span{color:var(--mute);font-size:14px}.susp ul{margin:6px 0 0 18px;color:var(--mute);font-size:14px}
+.susp small.tp{display:inline-block;padding:1px 7px;border-radius:99px;background:rgba(133,187,101,.15);color:var(--green);font-size:11px;font-weight:700}
 .row{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) minmax(0,150px);gap:14px;align-items:center}
 .row .nm{font-weight:600}
 .row .nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
@@ -221,6 +226,9 @@ select:focus{border-color:var(--green);outline:none}
   <h2 id="resTitle">Ranking dos bancos</h2>
   <p class="sub" id="resSub"></p>
   <div class="rows" id="rows"></div>
+  <details class="susp" id="susp" hidden><summary><b><span id="suspN">0</span> taxas ficaram de fora do ranking</b> porque não passaram nas nossas checagens. Confirme direto com o banco antes de investir.</summary>
+    <p class="sub">O Open Finance mostra taxas que cada banco já praticou, não a oferta de hoje. Por isso, separamos o que parece promoção, erro de publicação ou oferta pontual.</p>
+    <div id="suspRows"></div></details>
   <div class="key"><span style="--k:#2c5a41">O que você investiu</span><span style="--k:#85bb65">Seu lucro, já sem IR</span><span style="--k:#c9893a">Imposto de renda</span></div>
 </div></section>
 
@@ -305,7 +313,7 @@ const fmtTaxa=(v,idx)=>idx==='CDI'?(v*100).toLocaleString('pt-BR',{maximumFracti
 
 let DATA=null,IND={},BANKS=[],R=[],scene3d=null;
 // o GitHub Pages guarda a página em cache por até 10 min; se houver versão nova, recarrega sozinho
-const VERSAO='1797385577';
+const VERSAO='1797385845';
 fetch('versao.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(v&&v!==VERSAO&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{});
 // não guarda nada no navegador: cada visita começa do zero (e apaga o que versões antigas guardaram)
 let saved={};try{['rx-of1','rx-of2'].forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -330,43 +338,60 @@ function equiv(L,m){const cdi=IND.cdi.valor/100,y=m/12,target=Math.pow(1+L/100*c
 
 const NOMEIDX={CDI:'pós',PRE_FIXADO:'pré',IPCA:'IPCA+'};
 const prodDe=r=>(r.tipo==='RDB'?'RDB':r.tipo)+' '+NOMEIDX[r.idx];
-function pick(m){
-  const liq=$('liq').value,b=banda(m);
-  if($('prod').value==='ALL'){ // melhor produto de cada banco, entre todos os tipos, pelo que sobra no bolso
-    const out=[];
-    for(const inst of BANKS){
-      let best=null,bv=-1;
-      for(const p of inst.produtos){
-        if(!['CDB','RDB','LCI','LCA'].includes(p.tipo)||!NOMEIDX[p.indexador]||p.vencimento!==b||!(p.tipica>0))continue;
-        if(liq&&p.resgate!==liq)continue;
-        const r={nome:inst.marca,emissor:p.emissor,taxa:p.tipica,min:p.minima,max:p.maxima,idx:p.indexador,resgate:p.resgate,minimo:p.minimo,ir:p.tipo==='CDB'||p.tipo==='RDB',tipo:p.tipo};
-        const v=sim(r,1,m).net;if(v>bv){bv=v;best=r}
-      }
-      if(best)out.push(best);
-    }
-    return {tipo:'ALL',idx:null,b,out};
-  }
-  const [tipo,idx]=$('prod').value.split('|');
-  const tipos=tipo==='CDB'?['CDB','RDB']:[tipo];
-  const out=[];
+function pick(m){ // todos os produtos candidatos de cada banco; a escolha do melhor é feita no calc
+  const liq=$('liq').value,b=banda(m),todos=$('prod').value==='ALL';
+  const [tipo,idx]=todos?['ALL',null]:$('prod').value.split('|');
+  const tipos=todos?['CDB','RDB','LCI','LCA']:tipo==='CDB'?['CDB','RDB']:[tipo];
+  const grupos=[];
   for(const inst of BANKS){
-    let best=null;
+    const c=[];
     for(const p of inst.produtos){
-      if(!tipos.includes(p.tipo)||p.indexador!==idx||p.vencimento!==b||!(p.tipica>0))continue;
+      if(!tipos.includes(p.tipo)||!NOMEIDX[p.indexador]||(!todos&&p.indexador!==idx)||p.vencimento!==b||!(p.tipica>0))continue;
       if(liq&&p.resgate!==liq)continue;
-      if(!best||p.tipica>best.tipica)best=p;
+      c.push({nome:inst.marca,org:inst.organizacao,emissor:p.emissor,taxa:p.tipica,min:p.minima,max:p.maxima,idx:p.indexador,resgate:p.resgate,minimo:p.minimo,ir:p.tipo==='CDB'||p.tipo==='RDB',tipo:p.tipo,salto:p.salto});
     }
-    if(best)out.push({nome:inst.marca,emissor:best.emissor,taxa:best.tipica,min:best.minima,max:best.maxima,idx,resgate:best.resgate,minimo:best.minimo,ir:tipo==='CDB',tipo:best.tipo});
+    if(c.length)grupos.push(c);
   }
-  return {tipo,idx,b,out};
+  return {tipo,idx,b,grupos};
 }
 
+// ---------- checagens de qualidade: o que não passa sai do ranking e vai para "confirme antes" ----------
+const STOP=new Set(['BANCO','BCO','SA','S','A','DE','DO','DA','DOS','LTDA','INSTITUICAO','PAGAMENTO','PAGAMENTOS','SOCIEDADE','CREDITO','FINANCIAMENTO','INVESTIMENTO','MULTIPLO','BRASIL']);
+const chave=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w))[0]||'';
+const grupo=t=>t==='RDB'?'CDB':t;
+const mediana=a=>{a=[...a].sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
+function referencias(b){ // mediana do mercado e teto publicado pelo próprio emissor, por tipo|indexador
+  const vals={},emis={};
+  for(const i of BANKS){const org=chave(i.organizacao);for(const p of i.produtos){if(p.vencimento!==b||!(p.tipica>0))continue;
+    const k=grupo(p.tipo)+'|'+p.indexador;(vals[k]=vals[k]||[]).push(p.tipica);
+    if(org&&chave(p.emissor)===org){const ke=k+'|'+org;emis[ke]=Math.max(emis[ke]||0,p.maxima??p.tipica)}}}
+  const med={};for(const k in vals)if(vals[k].length>=5)med[k]=mediana(vals[k]);
+  return {med,emis};
+}
+function motivos(r,ref){
+  const out=[],k=grupo(r.tipo)+'|'+r.idx,md=ref.med[k];
+  if(alta(r))out.push('rende como um CDB de 130% do CDI ou mais: costuma ser promoção para novos clientes ou com limite de valor');
+  if(md!=null&&r.taxa>md*1.25)out.push(`bem acima da mediana do mercado para esse produto e prazo (${fmtTaxa(md,r.idx)})`);
+  const te=ref.emis[k+'|'+chave(r.emissor)];
+  if(te&&r.taxa>te*1.02&&chave(r.emissor)!==chave(r.org))out.push(`acima do que o próprio emissor publica (máximo de ${fmtTaxa(te,r.idx)})`);
+  if(r.salto)out.push(`a taxa mudou muito desde a coleta anterior (era ${fmtTaxa(r.salto.antes,r.idx)})`);
+  if(r.min!=null&&r.min===r.max&&md!=null&&r.taxa>md*1.1)out.push('o banco publicou uma única taxa, sem faixa: pode ser uma oferta pontual');
+  return out;
+}
 function calc(){
   if(!DATA)return;
   const P=Math.max(1,num($('valor').value)),m=Math.max(1,Math.min(360,Math.round(+$('meses').value||1)));
   $('mesesO').textContent=m+(m===1?' mês':' meses');
-  const {tipo,idx,b,out}=pick(m);
-  const res=out.map(r=>sim(r,P,m)).sort((a,b)=>b.net-a.net);
+  const {tipo,idx,b,grupos}=pick(m);
+  const ref=referencias(b),res=[],susp=[];
+  for(const g of grupos){ // em cada banco: o melhor produto que passou nas checagens; o suspeito só aparece à parte se render mais
+    const xs=g.map(r=>{const x=sim(r,P,m);x.motivos=motivos(x,ref);return x}).sort((a,b)=>b.net-a.net);
+    const ok=xs.find(x=>!x.motivos.length),ruim=xs.find(x=>x.motivos.length);
+    if(ok)res.push(ok);if(ruim&&(!ok||ruim.net>ok.net))susp.push(ruim);
+  }
+  res.sort((a,b)=>b.net-a.net);susp.sort((a,b)=>b.net-a.net);
+  $('susp').hidden=!susp.length;$('suspN').textContent=susp.length;
+  $('suspRows').innerHTML=susp.map(r=>`<div class="sp"><div><b>${esc(r.nome)}</b> <small class="tp">${esc(prodDe(r))}</small> <span>${esc(fmtTaxa(r.taxa,r.idx))}${r.ir?'':' sem IR'} · daria ${brl(r.net)}</span></div><ul>${r.motivos.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`).join('');
   const poup=IND.tr?.valor!=null&&IND.metaSelic?.valor!=null?sim({nome:'Poupança',poup:true,ir:false},P,m):null;
   R=res;const best=res[0]||null;
   const prodNome=$('prod').selectedOptions[0].textContent;
@@ -403,7 +428,7 @@ function render(){
 fetch('dados/taxas.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
   DATA=j;IND=j.indicadores||{};
   const byName=new Map();
-  for(const i of j.instituicoes||[]){const k=i.marca.trim();if(!byName.has(k))byName.set(k,{marca:k,produtos:[]});byName.get(k).produtos.push(...i.produtos)}
+  for(const i of j.instituicoes||[]){const k=i.marca.trim();if(!byName.has(k))byName.set(k,{marca:k,organizacao:i.organizacao,produtos:[]});byName.get(k).produtos.push(...i.produtos)}
   BANKS=[...byName.values()];
   render();
 }).catch(()=>{$('win').textContent='Não foi possível carregar as taxas agora. Tente de novo em alguns minutos.'});

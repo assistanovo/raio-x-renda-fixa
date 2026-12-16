@@ -177,6 +177,24 @@ const saida = {
   instituicoes,
   erros,
 };
+// saltos: taxa que mudou mais de 15% desde a coleta anterior fica marcada (o site manda para "confirme antes")
+const alertas = [];
+const chaveProd = p => [p.tipo, p.indexador, p.vencimento, p.resgate, p.emissor].join('|');
+for (const inst of instituicoes) {
+  if (inst.reaproveitado) continue;
+  const velho = anterior?.instituicoes?.find(i => i.endpoint === inst.endpoint);
+  if (!velho) continue;
+  const mapa = new Map(velho.produtos.map(p => [chaveProd(p), p]));
+  for (const p of inst.produtos) {
+    const v = mapa.get(chaveProd(p));
+    if (v && v.tipica > 0 && Math.abs(p.tipica - v.tipica) / v.tipica > 0.15) {
+      p.salto = { antes: v.tipica, em: velho.atualizadoEm || anterior.geradoEm };
+      alertas.push(`- ${inst.marca}: ${p.tipo} ${p.indexador} (${p.vencimento}, emissor ${p.emissor}) foi de ${v.tipica} para ${p.tipica}`);
+    }
+  }
+}
+if (alertas.length) await writeFile('/tmp/alertas.md', `A coleta de hoje achou ${alertas.length} taxa(s) que mudaram mais de 15% desde a anterior. No site elas ficam em "confirme antes de investir".\n\n${alertas.join('\n')}\n`);
+
 // trava: se a coleta de hoje veio muito menor que a anterior, não sobrescreve e falha (o GitHub avisa por e-mail)
 const novas = instituicoes.filter(i => !i.reaproveitado).length;
 const antes = anterior?.instituicoes?.length || 0;
