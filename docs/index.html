@@ -391,7 +391,7 @@ function init3d(){
   const S={cols:[],coinParts:null,scanner:null,sprout:null,top:.87,t0:0,scanY:1.2,scanT:-1,win:null};
   const COIN=.34,STEP=.16*COIN*1.02,MAXC=34;
   const ld=new THREE.GLTFLoader();
-  let got=0;const TOT=1150000;
+  let got=0;const TOT=1540000;
   const load=u=>fetch(u).then(async r=>{const rd=r.body.getReader(),ch=[];for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('ld').textContent=`Carregando cena 3D… ${Math.min(99,Math.round(got/TOT*100))}%`}return new TextDecoder().decode(await new Blob(ch).arrayBuffer())}).then(t=>new Promise((ok,no)=>ld.parse(t,'',ok,no)));
   Promise.all([load('palco.json'),load('moeda.json'),load('coroa.json')]).then(([pal,moe,cor])=>{
     $('ld').textContent='';

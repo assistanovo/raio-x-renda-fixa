@@ -1,5 +1,5 @@
-import bpy, bmesh, math, sys
-out = sys.argv[-1]
+import bpy, bmesh, math, sys, json
+logo_json, out = sys.argv[-2], sys.argv[-1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 def srgb(h):
     c=[int(h[i:i+2],16)/255 for i in (0,2,4)]
@@ -10,60 +10,68 @@ def mat(name, hexc, metal, rough):
     b.inputs["Base Color"].default_value = (*srgb(hexc), 1)
     b.inputs["Metallic"].default_value = metal; b.inputs["Roughness"].default_value = rough
     return m
-ouro = mat("CoroaOuro", "e8b22e", 1.0, 0.35)
-rubi = mat("Rubi", "e0283c", 0.0, 0.15)
-esm = mat("Esmeralda", "2fd06a", 0.0, 0.15)
-safira = mat("Safira", "2f7bf0", 0.0, 0.15)
-veludo = mat("Veludo", "8a1230", 0.0, 0.8)
+ouro = mat("CoroaOuro", "c9a24a", 1.0, 0.36)      # ouro escovado
+escuro = mat("CoroaOuroVelho", "6e5424", 1.0, 0.55) # fundo das faixas, ouro envelhecido
 parts = []
-def add(o, m):
-    o.data.materials.append(m); bpy.ops.object.shade_smooth(); parts.append(o); return o
-# aro da coroa: cilindro aberto com 5 pontas em zigue-zague
-N, P, R, Hb, Ht = 80, 5, 1.0, 0.55, 1.25
-bm = bmesh.new()
-bot = [bm.verts.new((R*math.cos(2*math.pi*i/N), R*math.sin(2*math.pi*i/N), 0)) for i in range(N)]
-top = []
-for i in range(N):
-    f = (i / N * P) % 1.0
-    h = Hb + (Ht - Hb) * (1 - abs(f - 0.5) * 2) ** 1.4
-    a = 2*math.pi*i/N; top.append(bm.verts.new((R*math.cos(a), R*math.sin(a), h)))
-for i in range(N):
-    j = (i+1) % N; bm.faces.new((bot[i], bot[j], top[j], top[i]))
-me = bpy.data.meshes.new("Aro"); bm.to_mesh(me); bm.free()
-aro = bpy.data.objects.new("Aro", me); bpy.context.collection.objects.link(aro)
-bpy.context.view_layer.objects.active = aro; aro.select_set(True)
-s = aro.modifiers.new("esp", 'SOLIDIFY'); s.thickness = 0.12; s.offset = 0
-b = aro.modifiers.new("bev", 'BEVEL'); b.width = 0.035; b.segments = 3
-for md in list(aro.modifiers): bpy.ops.object.modifier_apply(modifier=md.name)
-add(aro, ouro)
-# faixa inferior gorda (estilo jogo)
-bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.13, major_segments=72, minor_segments=16, location=(0,0,0.06)); add(bpy.context.object, ouro)
-bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.08, major_segments=72, minor_segments=12, location=(0,0,0.5)); add(bpy.context.object, ouro)
-# bolinhas nas pontas
+N = 96
+def tri(f): return 1 - abs(2*(f % 1.0) - 1)           # onda triangular: pontas retas e afiadas
+def faixa(name, R, base, topf, th, m, bev=0.012):
+    bm = bmesh.new(); bot=[]; top=[]
+    for i in range(N):
+        a = 2*math.pi*i/N
+        bot.append(bm.verts.new((R*math.cos(a), R*math.sin(a), base(a))))
+        top.append(bm.verts.new((R*math.cos(a), R*math.sin(a), topf(a))))
+    for i in range(N):
+        j=(i+1)%N; bm.faces.new((bot[i],bot[j],top[j],top[i]))
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    bpy.context.view_layer.objects.active = o
+    s=o.modifiers.new("s",'SOLIDIFY'); s.thickness=th; s.offset=0
+    b=o.modifiers.new("b",'BEVEL'); b.width=bev; b.segments=2; b.limit_method='ANGLE'
+    for md in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=md.name)
+    o.data.materials.append(m); parts.append(o); return o
+P = 6
+# camada de trás: pontas altas alternando alturas
+faixa("Interna", 1.0, lambda a:0.0, lambda a: 0.62 + 0.6*tri(a/(2*math.pi/P)+0.5), 0.035, ouro)
+# camada da frente: pontas mais baixas, defasadas, com filetes
+FT = lambda a: 0.5 + 0.3*tri(a/(2*math.pi/P))
+faixa("Frente", 1.07, lambda a:0.02, FT, 0.05, escuro)
+faixa("FileteTopo", 1.105, lambda a: FT(a)-0.075, lambda a: FT(a)+0.005, 0.03, ouro, 0.008)
+faixa("FileteTopo2", 1.105, lambda a: FT(a)-0.13, lambda a: FT(a)-0.105, 0.025, ouro, 0.006)
+faixa("FileteBase", 1.105, lambda a:0.0, lambda a:0.07, 0.03, ouro, 0.008)
+# medalhões com o símbolo da Thrive
+shapes = json.load(open(logo_json))
+def logo(scale, depth):
+    cu = bpy.data.curves.new("Simbolo",'CURVE'); cu.dimensions='2D'; cu.fill_mode='BOTH'; cu.extrude=depth; cu.bevel_depth=0
+    for s in shapes:
+        sp=cu.splines.new('POLY'); sp.points.add(len(s['pts'])-1)
+        for i,(x,y) in enumerate(s['pts']): sp.points[i].co=(x*scale,y*scale,0,1)
+        sp.use_cyclic_u=True
+    o=bpy.data.objects.new("Simbolo",cu); bpy.context.collection.objects.link(o); return o
 for k in range(P):
-    a = 2*math.pi*(k+0.5)/P
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.15, segments=20, ring_count=12, location=(R*math.cos(a), R*math.sin(a), Ht+0.1)); add(bpy.context.object, ouro)
-# gemas na faixa, alternando cores
-gems = [rubi, esm, safira, esm, rubi]
-for k in range(P):
-    a = 2*math.pi*(k+0.5)/P
-    bpy.ops.mesh.primitive_ico_sphere_add(radius=0.15, subdivisions=1, location=(1.07*math.cos(a), 1.07*math.sin(a), 0.29))
-    g = bpy.context.object; g.scale = (0.6, 1, 1.25) ; g.rotation_euler = (0, 0, a)
-    bpy.ops.object.transform_apply(scale=True, rotation=True)
-    g.data.materials.append(gems[k]); parts.append(g)
-# almofada interna e cruz/joia central no topo
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.92, segments=32, ring_count=16, location=(0,0,0.45)); v = bpy.context.object; v.scale = (1,1,0.55); add(v, veludo)
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.2, segments=24, ring_count=12, location=(0,0,1.02)); add(bpy.context.object, ouro)
-bpy.ops.mesh.primitive_ico_sphere_add(radius=0.16, subdivisions=1, location=(0,0,1.3)); g = bpy.context.object; g.scale = (1,1,1.4); g.data.materials.append(rubi); parts.append(g)
+    a = 2*math.pi*(k+0.5)/P; R0 = 1.11; zc = 0.32
+    objs=[]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=0.19, depth=0.03, location=(0,0,0)); objs.append(bpy.context.object); objs[-1].data.materials.append(escuro)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.19, minor_radius=0.02, major_segments=40, minor_segments=6, location=(0,0,0.012)); objs.append(bpy.context.object); objs[-1].data.materials.append(ouro)
+    lg = logo(0.15, 0.008); lg.location=(0,0,0.017); objs.append(lg)
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = lg; lg.select_set(True); bpy.ops.object.convert(target='MESH'); lg.data.materials.clear(); lg.data.materials.append(ouro)
+    for o in objs: o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); md = bpy.context.object
+    md.rotation_euler = (math.pi/2, 0, a + math.pi/2); md.location = (R0*math.cos(a), R0*math.sin(a), zc)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); parts.append(md)
 bpy.ops.object.select_all(action='DESELECT')
 for o in parts: o.select_set(True)
 bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join()
-c = bpy.context.object; c.name = "Coroa"
+c = bpy.context.object; c.name = "Coroa"; bpy.ops.object.shade_auto_smooth(angle=math.radians(40))
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-bpy.ops.export_scene.gltf(filepath=out + "/coroa.glb", use_selection=True, export_format='GLB', export_apply=True, export_yup=True)
-bpy.ops.object.camera_add(location=(0, -4.6, 2.6), rotation=(math.radians(68), 0, 0)); bpy.context.scene.camera = bpy.context.object
-bpy.ops.object.light_add(type='AREA', location=(2, -2, 4)); bpy.context.object.data.energy = 500; bpy.context.object.data.size = 3
-w = bpy.data.worlds.new("w"); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[1].default_value = 0.8
-sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 24; sc.render.resolution_x = sc.render.resolution_y = 500
+print("tris", sum(len(p.vertices)-2 for p in c.data.polygons))
+bpy.ops.export_scene.gltf(filepath=out + "/coroa.glb", use_selection=True, export_format="GLB", export_apply=True, export_yup=True, export_texcoords=False)
+bpy.ops.object.camera_add(location=(0, -5.2, 2.2), rotation=(math.radians(74), 0, 0)); bpy.context.scene.camera = bpy.context.object
+bpy.context.scene.camera.data.lens = 45
+bpy.ops.object.light_add(type='AREA', location=(2, -3, 3)); bpy.context.object.data.energy = 600; bpy.context.object.data.size = 3
+bpy.ops.object.light_add(type='AREA', location=(-3, 1, 2)); bpy.context.object.data.energy = 250; bpy.context.object.data.size = 2
+w = bpy.data.worlds.new("w"); bpy.context.scene.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value=(0.02,0.03,0.025,1); w.node_tree.nodes["Background"].inputs[1].default_value = 1
+sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 32; sc.render.resolution_x = 700; sc.render.resolution_y = 500
 sc.render.filepath = out + "/coroa_prev.png"; bpy.ops.render.render(write_still=True)
 bpy.ops.wm.save_as_mainfile(filepath=out + "/coroa.blend")
