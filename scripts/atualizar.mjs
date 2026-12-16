@@ -7,7 +7,9 @@ import { writeFile, mkdir } from 'node:fs/promises';
 const DIRETORIO = 'https://data.directory.openbankingbrasil.org.br/participants';
 const FAMILIA = 'opendata-investments_bank-fixed-incomes';
 const SGS = { cdi: 4389, selicOver: 1178, metaSelic: 432, ipca12m: 13522, tr: 7811 };
-const TIMEOUT = 25000;
+const TIMEOUT = 30000;
+// faixas plausíveis por indexador, para descartar valores claramente errados publicados (ex.: 0% ou 2% do CDI)
+const PLAUSIVEL = { CDI: [0.5, 2.0], DI: [0.5, 2.0], SELIC: [0.5, 2.0], PRE_FIXADO: [0.02, 0.4], IPCA: [0, 0.2] };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function getJSON(url, tentativas = 2) {
@@ -17,7 +19,11 @@ async function getJSON(url, tentativas = 2) {
       const r = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT), headers: { accept: 'application/json' } });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return await r.json();
-    } catch (e) { ultimo = e; await sleep(1500); }
+    } catch (e) {
+      const c = e.cause;
+      ultimo = new Error([e.message, c?.code, c?.message].filter(Boolean).join(' | '));
+      await sleep(2000);
+    }
   }
   throw ultimo;
 }
@@ -71,7 +77,7 @@ async function produtos(ep) {
   let pagina = 1, total = 1;
   do {
     const sep = ep.url.includes('?') ? '&' : '?';
-    const j = await getJSON(`${ep.url}${sep}page=${pagina}&page-size=1000`);
+    const j = await getJSON(`${ep.url}${sep}page=${pagina}&page-size=1000`, 3);
     itens.push(...(j.data || []));
     total = Math.min(+(j.meta?.totalPages) || 1, 50);
     pagina++;
@@ -91,7 +97,6 @@ function normaliza(it) {
     tipica: taxaTipica(ir),
     minima: NUM(ir.minimum),
     maxima: NUM(ir.maximum),
-    faixas: (ir.prices || []).map(p => ({ faixa: p.interval, mediana: NUM(p.value), operacoes: NUM(p.operationRate) })),
     vencimento: c.expirationPeriod,
     carencia: c.gracePeriod,
     resgate: c.redemptionTerm,
@@ -112,8 +117,17 @@ async function trabalhador() {
   while (fila.length) {
     const ep = fila.shift();
     try {
-      const its = (await produtos(ep)).map(normaliza).filter(p => p.publico === 'PESSOA_NATURAL' && p.tipica != null);
-      if (its.length) instituicoes.push({ marca: ep.marca, organizacao: ep.organizacao, endpoint: ep.url, produtos: its });
+      const brutos = (await produtos(ep)).map(normaliza).filter(p => p.publico === 'PESSOA_NATURAL' && p.tipica != null);
+      const faixa = PLAUSIVEL;
+      const validos = brutos.filter(p => { const f = faixa[p.indexador]; return !f || (p.tipica >= f[0] && p.tipica <= f[1]); });
+      // por combinação de produto, fica só a de maior taxa típica (com o emissor dela)
+      const melhor = new Map();
+      for (const p of validos) {
+        const k = [p.tipo, p.indexador, p.vencimento, p.resgate].join('|');
+        if (!melhor.has(k) || p.tipica > melhor.get(k).tipica) melhor.set(k, p);
+      }
+      const its = [...melhor.values()].map(({ publico, marca, ...r }) => r);
+      if (its.length) instituicoes.push({ marca: ep.marca, organizacao: ep.organizacao, endpoint: ep.url, totalPublicado: brutos.length, descartados: brutos.length - validos.length, produtos: its });
       else erros.push({ marca: ep.marca, endpoint: ep.url, erro: 'sem produtos para pessoa física com taxa' });
     } catch (e) {
       erros.push({ marca: ep.marca, endpoint: ep.url, erro: String(e.message || e) });
@@ -122,6 +136,10 @@ async function trabalhador() {
 }
 await Promise.all(Array.from({ length: 8 }, trabalhador));
 instituicoes.sort((a, b) => a.marca.localeCompare(b.marca, 'pt-BR'));
+// instituições do mesmo grupo às vezes publicam exatamente os mesmos dados: mantém uma só
+const vistos = new Set();
+const unicas = instituicoes.filter(i => { const k = JSON.stringify(i.produtos); if (vistos.has(k)) return false; vistos.add(k); return true; });
+instituicoes.length = 0; instituicoes.push(...unicas);
 
 const saida = {
   geradoEm,

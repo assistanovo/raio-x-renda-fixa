@@ -293,7 +293,7 @@ function pick(m){
       if(liq&&p.resgate!==liq)continue;
       if(!best||p.tipica>best.tipica)best=p;
     }
-    if(best)out.push({nome:inst.marca,taxa:best.tipica,min:best.minima,max:best.maxima,idx,resgate:best.resgate,minimo:best.minimo,ir:tipo==='CDB',tipo:best.tipo});
+    if(best)out.push({nome:inst.marca,emissor:best.emissor,taxa:best.tipica,min:best.minima,max:best.maxima,idx,resgate:best.resgate,minimo:best.minimo,ir:tipo==='CDB',tipo:best.tipo});
   }
   return {tipo,idx,b,out};
 }
@@ -312,7 +312,7 @@ function calc(){
   $('win').innerHTML=best?`<span>Quem deixa mais no bolso</span><strong>${esc(best.nome)}: ${brl(best.net)}</strong><span>taxa típica ${esc(fmtTaxa(best.taxa,idx))}, ${pct(best.na)} ao ano líquido</span>`:`<span>Nenhum banco publicou taxa de ${esc(prodNome)} para ${esc(BANDA[b])}${$('liq').value?' com essa liquidez':''}. Tente outro prazo ou investimento.</span>`;
   const all=poup?[...res,poup]:res,max=Math.max(...all.map(r=>r.gross),P);
   $('rows').innerHTML=all.length?all.sort((a,b)=>b.net-a.net).map(r=>`<div class="row ${r===best?'win':''}">
-   <div class="nm">${esc(r.nome)}<small>${r.poup?'referência, '+pct(r.na)+' a.a.':esc(fmtTaxa(r.taxa,idx))+' típica'}</small>${r.poup?'':`<small class="rng">publicado: ${esc(fmtTaxa(r.min,idx))} a ${esc(fmtTaxa(r.max,idx))}</small><small class="liq rng">${esc(LIQ[r.resgate]||'')}</small>`}</div>
+   <div class="nm">${esc(r.nome)}<small>${r.poup?'referência, '+pct(r.na)+' a.a.':esc(fmtTaxa(r.taxa,idx))+' típica'}</small>${r.poup?'':`<small class="rng">publicado: ${esc(fmtTaxa(r.min,idx))} a ${esc(fmtTaxa(r.max,idx))}</small><small class="liq rng">${esc([r.emissor?'emissor: '+r.emissor:'',LIQ[r.resgate]||''].filter(Boolean).join(' · '))}</small>`}</div>
    <div class="bar" role="img" aria-label="${esc(r.nome)}: aplicado ${brl(P)}, ganho líquido ${brl(r.gain)}, IR ${brl(r.ir)}">
     <i class="p" style="width:${P/max*100}%"></i><i class="g" style="width:${Math.max(0,r.gain)/max*100}%"></i><i class="t" style="width:${r.ir/max*100}%"></i></div>
    <div class="v">${brl(r.net)}<small>ganho ${brl(r.gain)}</small></div></div>`).join(''):'<p class="empty">Sem dados para essa combinação.</p>';
