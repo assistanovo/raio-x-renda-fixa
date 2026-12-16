@@ -10,8 +10,8 @@ def mat(name, color, metal, rough):
 def srgb(h):
     c=[int(h[i:i+2],16)/255 for i in (0,2,4)]
     return tuple(x/12.92 if x<=0.04045 else ((x+0.055)/1.055)**2.4 for x in c)
-verde = mat("VerdeThrive", srgb("2b4a37"), 0.75, 0.32)   # cor do símbolo enviado
-campo = mat("Campo", srgb("eef2ea"), 0.35, 0.38)          # fundo claro, como no símbolo
+verde = mat("OuroPolido", srgb("f2c04f"), 1.0, 0.22)   # borda e símbolo em ouro polido
+campo = mat("OuroFosco", srgb("c8952e"), 1.0, 0.5)   # campo em ouro fosco, para o símbolo destacar
 R, H, SEG = 1.0, 0.16, 128
 bpy.ops.mesh.primitive_cylinder_add(vertices=SEG, radius=R, depth=H)
 coin = bpy.context.object; coin.name = "MoedaThrive"
