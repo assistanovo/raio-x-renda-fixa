@@ -305,9 +305,10 @@ const fmtTaxa=(v,idx)=>idx==='CDI'?(v*100).toLocaleString('pt-BR',{maximumFracti
 
 let DATA=null,IND={},BANKS=[],R=[],scene3d=null;
 // o GitHub Pages guarda a página em cache por até 10 min; se houver versão nova, recarrega sozinho
-const VERSAO='1797385435';
+const VERSAO='1797385577';
 fetch('versao.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(v&&v!==VERSAO&&new URLSearchParams(location.search).get('v')!==v)location.replace(location.pathname+'?v='+v+location.hash)}).catch(()=>{});
-let saved={};try{saved=JSON.parse(localStorage.getItem('rx-of2')||'{}')}catch(e){}
+// não guarda nada no navegador: cada visita começa do zero (e apaga o que versões antigas guardaram)
+let saved={};try{['rx-of1','rx-of2'].forEach(k=>localStorage.removeItem(k))}catch(e){}
 for(const k of ['meses','prod','liq','eqL'])if(saved[k]!=null)$(k).value=saved[k];
 if(saved.valor2!=null)$('valor').value=milhar(saved.valor2);
 $('mesesR').value=Math.min(120,+$('meses').value||24);
@@ -381,7 +382,6 @@ function calc(){
   const Ls=$('eqL').value.trim(),L=+Ls;
   if(Ls===''||!(L>0)){$('eqOut').textContent='—';$('eqNote').textContent='Digite quanto a LCI ou LCA oferecida paga.'}
   else{const e=equiv(L,m);$('eqOut').textContent=e.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do CDI';$('eqNote').textContent=`Para ${m} meses, com IR de ${pct(aliq(m),1)} sobre o lucro. Abaixo disso, a LCI/LCA de ${L.toLocaleString('pt-BR')}% do CDI rende mais.`}
-  try{localStorage.setItem('rx-of2',JSON.stringify({valor2:num($('valor').value),meses:$('meses').value,prod:$('prod').value,liq:$('liq').value,eqL:$('eqL').value}))}catch(e){}
   const cols=res.slice(0,5);if(poup)cols.push(poup);
   if(scene3d)scene3d.update(cols,best);
 }
